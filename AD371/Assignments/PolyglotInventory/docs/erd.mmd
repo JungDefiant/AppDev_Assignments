@@ -1,0 +1,51 @@
+erDiagram
+    FRANCHISES {
+        INTEGER id PK
+        TEXT name UK "natural business key"
+        TEXT universe
+        TEXT created_at "UTC timestamp"
+        TEXT updated_at "UTC timestamp"
+    }
+
+    PRODUCTS {
+        INTEGER id PK
+        INTEGER franchise_id FK
+        TEXT name
+        TEXT product_type "CHECK enum: funko_pop, action_figure, statue, trading_card, lego_set"
+        INTEGER release_year "CHECK 1960..2100, nullable"
+        NUMERIC(10,2) price "CHECK >= 0"
+        INTEGER stock_quantity "CHECK >= 0"
+        TEXT created_at "UTC timestamp"
+        TEXT updated_at "UTC timestamp"
+    }
+
+    CUSTOMERS {
+        INTEGER id PK
+        TEXT full_name
+        TEXT email UK "natural business key"
+        TEXT created_at "UTC timestamp"
+        TEXT updated_at "UTC timestamp"
+    }
+
+    ORDERS {
+        INTEGER id PK
+        INTEGER customer_id FK "ON DELETE CASCADE"
+        TEXT status "CHECK enum: pending, paid, shipped, delivered, cancelled"
+        TEXT order_date "UTC timestamp"
+        TEXT created_at "UTC timestamp"
+        TEXT updated_at "UTC timestamp"
+    }
+
+    ORDER_ITEMS {
+        INTEGER id PK
+        INTEGER order_id FK "ON DELETE CASCADE"
+        INTEGER product_id FK "ON DELETE RESTRICT"
+        INTEGER quantity "CHECK > 0"
+        NUMERIC(10,2) unit_price "snapshot of products.price at purchase time"
+        TEXT created_at "UTC timestamp"
+    }
+
+    FRANCHISES ||--o{ PRODUCTS : "stocks"
+    CUSTOMERS ||--o{ ORDERS : "places"
+    ORDERS ||--|{ ORDER_ITEMS : "contains"
+    PRODUCTS ||--o{ ORDER_ITEMS : "referenced by"
