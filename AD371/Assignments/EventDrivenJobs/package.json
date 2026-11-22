@@ -1,0 +1,23 @@
+{
+  "name": "event-driven-jobs",
+  "version": "1.0.0",
+  "private": true,
+  "description": "AD371 assignment: decoupled event-driven job processing - synchronous REST ingestion (HTTP 202) with asynchronous RabbitMQ worker consumption, durable queues, ACK/NACK semantics, dead-lettering, and a live status dashboard.",
+  "type": "module",
+  "license": "UNLICENSED",
+  "engines": {
+    "node": ">=22.9.0"
+  },
+  "scripts": {
+    "broker:up": "docker compose up -d --wait",
+    "broker:down": "docker compose down",
+    "api": "node --no-warnings --env-file-if-exists=.env src/server.js",
+    "worker": "node --no-warnings --env-file-if-exists=.env src/worker.js",
+    "dev:api": "node --no-warnings --env-file-if-exists=.env --watch src/server.js",
+    "dev:worker": "node --no-warnings --env-file-if-exists=.env --watch src/worker.js",
+    "smoke": "node --no-warnings --env-file-if-exists=.env scripts/smoke-test.js"
+  },
+  "dependencies": {
+    "amqplib": "^0.10.5"
+  }
+}

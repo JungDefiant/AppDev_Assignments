@@ -1,0 +1,35 @@
+# Docker Compose - message broker for the event-driven jobs demo.
+#
+#   rabbitmq - RabbitMQ 3.13 with the management plugin.
+#              AMQP  :5672   (api + worker connect here)
+#              HTTP  :15672  (management UI - guest/guest)
+#
+# Usage:
+#   docker compose up -d --wait      # start and wait for broker health
+#   docker compose ps
+#   docker compose down             # stop (add -v to wipe the volume)
+
+name: event-driven-jobs
+
+services:
+  rabbitmq:
+    image: rabbitmq:3.13-management-alpine
+    container_name: edj-rabbitmq
+    ports:
+      - "5672:5672"    # AMQP - API publisher + worker consumer
+      - "15672:15672"  # Management UI: http://localhost:15672 (guest/guest)
+    environment:
+      RABBITMQ_DEFAULT_USER: guest
+      RABBITMQ_DEFAULT_PASS: guest
+    volumes:
+      - rabbitmq-data:/var/lib/rabbitmq   # durable broker state across restarts
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+    restart: unless-stopped
+
+volumes:
+  rabbitmq-data:

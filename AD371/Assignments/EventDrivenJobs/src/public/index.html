@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MQ/OPS — Event-Driven Job Console</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Martian+Mono:wght@300;400;700&family=IBM+Plex+Mono:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #12140f;
+    --panel: #1a1d16;
+    --panel-2: #20241b;
+    --line: #343a2c;
+    --ink: #e8e6d8;
+    --ink-dim: #9a9c8a;
+    --amber: #ffb347;
+    --amber-deep: #c77b1a;
+    --green: #7ee081;
+    --red: #ff6b5e;
+    --blue: #6bc7ff;
+    --mono: "IBM Plex Mono", ui-monospace, monospace;
+    --display: "Martian Mono", var(--mono);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: var(--mono);
+    background:
+      radial-gradient(1200px 500px at 80% -10%, rgba(255,179,71,.06), transparent 60%),
+      repeating-linear-gradient(0deg, transparent 0 39px, rgba(52,58,44,.25) 39px 40px),
+      var(--bg);
+    color: var(--ink);
+    min-height: 100vh;
+    padding: 28px clamp(16px, 4vw, 56px) 64px;
+  }
+  /* ------- header ------- */
+  header { display: flex; flex-wrap: wrap; gap: 16px; align-items: baseline; justify-content: space-between; margin-bottom: 10px; }
+  h1 { font-family: var(--display); font-size: clamp(18px, 2.6vw, 26px); font-weight: 700; letter-spacing: .08em; color: var(--amber); }
+  h1 .thin { color: var(--ink-dim); font-weight: 300; }
+  .sub { color: var(--ink-dim); font-size: 12px; letter-spacing: .12em; text-transform: uppercase; }
+  /* ------- pipeline diagram ------- */
+  .pipeline {
+    display: flex; align-items: center; gap: 0; margin: 22px 0 30px;
+    padding: 18px 22px; border: 1px solid var(--line); background: var(--panel);
+    overflow-x: auto;
+  }
+  .node { border: 1px solid var(--line); background: var(--panel-2); padding: 10px 16px; min-width: 130px; white-space: nowrap; }
+  .node b { display: block; font-size: 13px; letter-spacing: .06em; }
+  .node span { font-size: 11px; color: var(--ink-dim); }
+  .node.rest b { color: var(--blue); } .node.mq b { color: var(--amber); } .node.wrk b { color: var(--green); } .node.dlq b { color: var(--red); }
+  .wire { position: relative; flex: 1 1 60px; height: 2px; background: var(--line); min-width: 44px; margin: 0 4px; }
+  .wire::before {
+    content: ""; position: absolute; top: -3px; left: 0; width: 8px; height: 8px; border-radius: 50%;
+    background: var(--amber); box-shadow: 0 0 8px var(--amber);
+    animation: flow 1.6s linear infinite;
+  }
+  .wire.dlq::before { background: var(--red); box-shadow: 0 0 8px var(--red); }
+  @keyframes flow { from { left: 0; opacity: 0 } 12% { opacity: 1 } 88% { opacity: 1 } to { left: calc(100% - 8px); opacity: 0 } }
+  /* ------- layout ------- */
+  .grid { display: grid; grid-template-columns: 360px 1fr; gap: 22px; align-items: start; }
+  @media (max-width: 900px) { .grid { grid-template-columns: 1fr; } }
+  .card { border: 1px solid var(--line); background: var(--panel); }
+  .card > h2 {
+    font-family: var(--display); font-size: 12px; font-weight: 400; letter-spacing: .2em;
+    text-transform: uppercase; color: var(--ink-dim);
+    padding: 12px 18px; border-bottom: 1px solid var(--line);
+  }
+  .card .body { padding: 18px; }
+  /* ------- form ------- */
+  label { display: block; font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: var(--ink-dim); margin: 14px 0 6px; }
+  label:first-child { margin-top: 0; }
+  input[type=text], textarea, select {
+    width: 100%; font-family: var(--mono); font-size: 13px; color: var(--ink);
+    background: var(--bg); border: 1px solid var(--line); padding: 9px 11px; outline: none;
+  }
+  input[type=text]:focus, textarea:focus, select:focus { border-color: var(--amber); }
+  textarea { resize: vertical; min-height: 92px; }
+  .check { display: flex; align-items: center; gap: 10px; margin-top: 12px; font-size: 12px; color: var(--ink); text-transform: none; letter-spacing: 0; cursor: pointer; }
+  .check input { accent-color: var(--amber); width: 15px; height: 15px; cursor: pointer; }
+  .hint { font-size: 11px; color: var(--ink-dim); margin-top: 4px; }
+  button.submit {
+    margin-top: 20px; width: 100%; font-family: var(--display); font-size: 13px; font-weight: 700;
+    letter-spacing: .18em; text-transform: uppercase; color: #141407;
+    background: var(--amber); border: none; padding: 13px; cursor: pointer;
+    transition: transform .08s ease, box-shadow .2s ease;
+  }
+  button.submit:hover { box-shadow: 0 0 0 3px rgba(255,179,71,.25); }
+  button.submit:active { transform: translateY(1px); }
+  button.submit:disabled { opacity: .55; cursor: wait; }
+  .formmsg { margin-top: 12px; font-size: 12px; }
+  .formmsg.ok { color: var(--green); } .formmsg.err { color: var(--red); }
+  /* ------- queue meters ------- */
+  .meters { display: flex; gap: 22px; align-items: center; padding: 12px 18px; border-bottom: 1px solid var(--line); font-size: 12px; flex-wrap: wrap; }
+  .meters .m { color: var(--ink-dim); }
+  .meters .m b { font-size: 16px; color: var(--amber); margin-left: 6px; }
+  .meters .m.dead b { color: var(--red); }
+  .live-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--green); margin-right: 6px; animation: blip 1.5s ease infinite; }
+  .live-dot.off { background: var(--red); animation: none; }
+  @keyframes blip { 50% { opacity: .25 } }
+  /* ------- jobs table ------- */
+  table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  th { font-size: 10px; letter-spacing: .16em; text-transform: uppercase; color: var(--ink-dim); text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--line); }
+  td { padding: 10px 12px; border-bottom: 1px solid rgba(52,58,44,.5); vertical-align: top; }
+  tr:hover td { background: rgba(255,179,71,.04); }
+  .idcell { font-size: 11px; color: var(--ink-dim); }
+  .badge {
+    display: inline-block; font-size: 10px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase;
+    padding: 4px 10px; border: 1px solid; border-radius: 2px;
+  }
+  .badge.queued { color: var(--amber); border-color: var(--amber-deep); background: rgba(255,179,71,.08); }
+  .badge.processing { color: var(--blue); border-color: #2b6ea3; background: rgba(107,199,255,.08); animation: blip 1.2s ease infinite; }
+  .badge.completed { color: var(--green); border-color: #3f7a42; background: rgba(126,224,129,.08); }
+  .badge.failed { color: var(--red); border-color: #a33b33; background: rgba(255,107,94,.08); }
+  .err { color: var(--red); font-size: 11px; margin-top: 3px; max-width: 460px; word-break: break-word; }
+  .meta { color: var(--ink-dim); font-size: 10px; margin-top: 3px; }
+  .empty { padding: 34px 18px; text-align: center; color: var(--ink-dim); font-size: 12px; }
+</style>
+<body>
+<header>
+  <h1>MQ<span class="thin">/</span>OPS <span class="thin">— event-driven job console</span></h1>
+  <div class="sub">AD371 · REST 202 ingest → RabbitMQ → worker · <span class="live-dot" id="livedot"></span>polling 1.5s</div>
+</header>
+
+<section class="pipeline" aria-label="architecture">
+  <div class="node rest"><b>REST API</b><span>POST /api/jobs → 202</span></div>
+  <div class="wire"></div>
+  <div class="node mq"><b>RabbitMQ</b><span>jobs.process (durable)</span></div>
+  <div class="wire"></div>
+  <div class="node wrk"><b>Worker</b><span>3–5s work · ACK/NACK</span></div>
+  <div class="node dlq" style="margin-left:auto"><b>jobs.dead</b><span>dead-letter lot</span></div>
+</section>
+
+<main class="grid">
+  <form class="card" id="jobform" autocomplete="off">
+    <h2>Submit job</h2>
+    <div class="body">
+      <label for="type">Job type</label>
+      <select id="type" name="type">
+        <option value="image.resize">image.resize</option>
+        <option value="report.generate">report.generate</option>
+        <option value="email.send">email.send</option>
+        <option value="video.transcode">video.transcode</option>
+      </select>
+      <label for="data">Data payload (JSON)</label>
+      <textarea id="data" name="data">{ "source": "banner.png", "width": 1280 }</textarea>
+      <div class="hint">Arbitrary JSON passed through to the worker.</div>
+      <label class="check"><input type="checkbox" id="transient"> simulateTransientFailure — NACK + requeue once, then succeed</label>
+      <label class="check"><input type="checkbox" id="permanent"> simulatePermanentFailure — exhaust retries → dead-letter queue</label>
+      <label for="ms">Processing time (ms, blank = random 3000–5000)</label>
+      <input type="text" id="ms" inputmode="numeric" placeholder="e.g. 3000">
+      <button class="submit" type="submit" id="submitBtn">Enqueue job ▸</button>
+      <div class="formmsg" id="formmsg"></div>
+    </div>
+  </form>
+
+  <section class="card">
+    <div class="meters">
+      <span class="m"><span id="livedot2" class="live-dot"></span>jobs.process <b id="q-main">–</b></span>
+      <span class="m dead">jobs.dead <b id="q-dead">–</b></span>
+      <span class="m">workers online <b id="q-workers">–</b></span>
+    </div>
+    <div style="overflow-x:auto">
+      <table>
+        <thead>
+          <tr><th>Job</th><th>Status</th><th>Attempts</th><th>Detail</th></tr>
+        </thead>
+        <tbody id="jobrows"></tbody>
+      </table>
+      <div class="empty" id="emptymsg">no jobs yet — enqueue one from the left</div>
+    </div>
+  </section>
+</main>
+
+<script>
+'use strict';
+
+const $ = (id) => document.getElementById(id);
+const POLL_MS = 1500;
+
+async function submitJob(e) {
+  e.preventDefault();
+  const msg = $('formmsg');
+  const btn = $('submitBtn');
+  btn.disabled = true;
+  msg.className = 'formmsg';
+  msg.textContent = 'enqueuing…';
+
+  let data = {};
+  const raw = $('data').value.trim();
+  if (raw) {
+    try { data = JSON.parse(raw); }
+    catch { msg.className = 'formmsg err'; msg.textContent = 'data payload is not valid JSON'; btn.disabled = false; return; }
+  }
+  const ms = $('ms').value.trim();
+  const body = { type: $('type').value, data };
+  if ($('transient').checked) body.simulateTransientFailure = true;
+  if ($('permanent').checked) body.simulatePermanentFailure = true;
+  if (ms) body.processingMs = Number(ms);
+
+  try {
+    const res = await fetch('/api/jobs', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    const out = await res.json();
+    if (res.status !== 202) throw new Error(out.error + (out.details ? ' — ' + out.details.join('; ') : ''));
+    msg.className = 'formmsg ok';
+    msg.textContent = `accepted — 202 · job ${out.id.slice(0, 8)}… queued`;
+    refresh();
+  } catch (err) {
+    msg.className = 'formmsg err';
+    msg.textContent = 'rejected: ' + err.message;
+  } finally { btn.disabled = false; }
+}
+
+function esc(s) { return String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+const clock = (iso) => new Date(iso).toLocaleTimeString();
+
+function rowHtml(j) {
+  const detail = j.status === 'failed'
+    ? `<div class="err">${esc(j.error)}</div>`
+    : j.status === 'completed'
+      ? `<div class="meta">done by ${esc(j.result?.processedBy)} in ${esc(j.result?.processingMs)}ms</div>`
+      : (j.error ? `<div class="meta">${esc(j.error)}</div>` : '');
+  return `<tr>
+    <td class="idcell"><b style="color:var(--ink)">${esc(j.type)}</b><div class="meta">${esc(j.id.slice(0, 8))}… · ${clock(j.createdAt)}</div></td>
+    <td><span class="badge ${j.status}">${j.status}</span></td>
+    <td class="idcell">${j.attempts}/${j.maxAttempts}</td>
+    <td>${detail}<div class="meta">updated ${clock(j.updatedAt)}</div></td>
+  </tr>`;
+}
+
+async function refresh() {
+  try {
+    const [jobsRes, statsRes] = await Promise.all([fetch('/api/jobs'), fetch('/api/stats')]);
+    const jobsOut = await jobsRes.json();
+    const rows = (jobsOut.jobs || []).map(rowHtml).join('');
+    $('jobrows').innerHTML = rows;
+    $('emptymsg').style.display = rows ? 'none' : 'block';
+
+    if (statsRes.ok) {
+      const s = await statsRes.json();
+      $('q-main').textContent = s.queues['jobs.process'].messageCount;
+      $('q-dead').textContent = s.queues['jobs.dead'].messageCount;
+      $('q-workers').textContent = s.queues['jobs.process'].consumerCount;
+      document.querySelectorAll('.live-dot').forEach((d) => d.classList.remove('off'));
+    } else {
+      document.querySelectorAll('.live-dot').forEach((d) => d.classList.add('off'));
+    }
+  } catch { /* server restarting; next tick retries */ }
+}
+
+document.getElementById('jobform').addEventListener('submit', submitJob);
+refresh();
+setInterval(refresh, POLL_MS);
+</script>
+</body>
+</html>
