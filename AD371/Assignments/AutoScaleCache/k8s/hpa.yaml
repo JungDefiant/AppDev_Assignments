@@ -1,0 +1,45 @@
+# HorizontalPodAutoscaler (Option A): CPU target-tracking.
+#
+#   min 2 replicas  -> baseline availability (also survives a node failure)
+#   max 6 replicas  -> cost ceiling
+#   50% CPU target  -> scale out when average pod CPU (relative to the 100m
+#                     request) exceeds 50%, i.e. > 50 millicores sustained
+#
+# Requires metrics-server to be running in the cluster:
+#   minikube:  minikube addons enable metrics-server
+#   generic:    kubectl apply -f https://github.com/kubernetes-sigs/metrics-server/releases/latest/download/components.yaml
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: webapp
+  labels:
+    app: webapp
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: webapp
+  minReplicas: 2
+  maxReplicas: 6
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 50
+  behavior:
+    # React fast to traffic spikes
+    scaleUp:
+      stabilizationWindowSeconds: 0
+      policies:
+        - type: Pods
+          value: 2          # add up to 2 pods...
+          periodSeconds: 15 # ...every 15 seconds
+    # Scale down conservatively so late spike traffic is not dropped
+    scaleDown:
+      stabilizationWindowSeconds: 120
+      policies:
+        - type: Pods
+          value: 1          # remove at most 1 pod...
+          periodSeconds: 30 # ...every 30 seconds

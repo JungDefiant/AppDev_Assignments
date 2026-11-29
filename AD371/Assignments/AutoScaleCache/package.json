@@ -1,0 +1,21 @@
+{
+  "name": "autoscale-cache",
+  "version": "1.0.0",
+  "description": "High-performance auto-scaling web service with an external Redis distributed cache (Cache-Aside pattern) and Kubernetes HPA",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js",
+    "smoke": "node scripts/smoke-test.js",
+    "loadgen": "node scripts/loadgen.js"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "license": "MIT",
+  "dependencies": {
+    "autocannon": "^7.15.0",
+    "express": "^4.21.2",
+    "ioredis": "^5.4.2"
+  }
+}

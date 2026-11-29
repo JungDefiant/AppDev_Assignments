@@ -1,0 +1,10 @@
+node_modules
+npm-debug.log
+.env
+.git
+.gitignore
+.dockerignore
+README.md
+scripts
+docker-compose.yml
+k8s
