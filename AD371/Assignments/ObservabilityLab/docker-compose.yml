@@ -1,0 +1,52 @@
+services:
+  web-app:
+    build: .
+    container_name: observability-web
+    ports:
+      - "3000:3000"
+    environment:
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      SLOW_DELAY_MS: ${SLOW_DELAY_MS:-800}
+      # Probability (0.0–1.0) that /api/error returns a 500. Default 0.5.
+      ERROR_RATE: ${ERROR_RATE:-0.5}
+    networks:
+      - observability
+    restart: unless-stopped
+
+  prometheus:
+    image: prom/prometheus:v3.4.2
+    container_name: observability-prometheus
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.retention.time=1d
+      - --web.enable-lifecycle
+    volumes:
+      - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./prometheus/alerts.yml:/etc/prometheus/alerts.yml:ro
+    ports:
+      - "9090:9090"
+    networks:
+      - observability
+    restart: unless-stopped
+
+  grafana:
+    image: grafana/grafana:11.6.0
+    container_name: observability-grafana
+    environment:
+      - GF_SECURITY_ADMIN_USER=admin
+      - GF_SECURITY_ADMIN_PASSWORD=admin
+      - GF_AUTH_ANONYMOUS_ENABLED=true
+      - GF_AUTH_ANONYMOUS_ORG_ROLE=Viewer
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+    ports:
+      - "3001:3000"
+    networks:
+      - observability
+    depends_on:
+      - prometheus
+    restart: unless-stopped
+
+networks:
+  observability:
+    driver: bridge
