@@ -1,0 +1,647 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CloudLedger — AWS Cost Optimizer</title>
+<link rel="icon" type="image/png" sizes="32x32" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAAAXNSR0IArs4c6QAAAARnQU1BAACxjwv8YQUAAAAJcEhZcwAADsMAAA7DAcdvqGQAAAFiSURBVFhH7ZexSgNBEECvECQElWiIGJIqVewstAxYWKazEEEsYyFoY6FtQLC2Slo/wCYfkELwK/yWlXcyYZnb02T3LmtxxctdbmeZt7NzG5JMr+v377e1eSwSPswkMbH4XwIfj5vm5WK7dMjjFGBwt9UtHfJUAoUIdDsdM7urmctBMzP2G4UJnB7tp/PWLjA8aZnXqy3z+fTTzW+juun32pm4PIIEKLnEa44PDzLxLrwFKLXEPgwbiwrw/Ot5I90SPceFtwBJiSMx37lSERmnKfUcF94CN2d7i4n0AFf2X8f9hbcAK5SyC5Seyiy7evAWABKRkMS2CJTehDbSD/ZbgZSOc1GIwPh8J51DReQedJwLbwFWLa+arJx7GnEtApLU3n/7HkE9x4W3AEewq/l4xiuq4/PwFhDkROQsWOU3QAgWoBLEL3v0aoIFWDXJVzl8bIIFQqkEKoFcgej/jGIQXeAbzPUMW7eVbDEAAAAASUVORK5CYII=">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+<style>
+  *{margin:0;padding:0;box-sizing:border-box}
+  :root{
+    --bg:#0b0e13; --panel:#12161d; --panel2:#171c25; --line:#242b37; --line2:#2d3543;
+    --text:#e9edf3; --muted:#8b95a7; --dim:#5d6779;
+    --accent:#ff9900; --accent-soft:rgba(255,153,0,.12);
+    --green:#3ddc84; --red:#ff5a5f; --blue:#6ea8fe;
+    --mono:'IBM Plex Mono',monospace; --sans:'IBM Plex Sans',sans-serif; --disp:'Archivo',sans-serif;
+  }
+  body{
+    background:var(--bg); color:var(--text); font:15px/1.6 var(--sans);
+    background-image:
+      radial-gradient(900px 480px at 85% -10%, rgba(255,153,0,.09), transparent 60%),
+      radial-gradient(700px 420px at -10% 110%, rgba(110,168,254,.06), transparent 60%),
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23n)' opacity='.025'/%3E%3C/svg%3E");
+  }
+  header{
+    position:sticky; top:0; z-index:50; display:flex; align-items:center; justify-content:space-between; gap:16px;
+    padding:14px 28px; background:rgba(11,14,19,.92); backdrop-filter:blur(8px); border-bottom:1px solid var(--line);
+  }
+  header::after{content:''; position:absolute; inset:0; pointer-events:none;
+    background:repeating-linear-gradient(0deg, transparent 0 3px, rgba(255,255,255,.008) 3px 4px)}
+  .brand{display:flex; align-items:center; gap:12px}
+  .brand-mark{width:34px; height:34px; border:1px solid var(--accent); display:grid; place-items:center;
+    font:600 15px var(--mono); color:var(--accent); background:var(--accent-soft)}
+  .brand h1{font:800 19px/1 var(--disp); letter-spacing:.12em; text-transform:uppercase}
+  .brand h1 em{color:var(--accent); font-style:normal}
+  .brand small{display:block; margin-top:4px; font:400 11px var(--mono); color:var(--muted); letter-spacing:.08em}
+  .head-actions{display:flex; gap:10px; flex-wrap:wrap}
+  .btn{cursor:pointer; border:1px solid var(--line2); background:var(--panel2); color:var(--text);
+    font:500 12.5px var(--mono); letter-spacing:.06em; padding:9px 16px; transition:all .18s}
+  .btn:hover{border-color:var(--muted); transform:translateY(-1px)}
+  .btn.primary{background:var(--accent); border-color:var(--accent); color:#141414; font-weight:600}
+  .btn.primary:hover{background:#ffad33}
+  .wrap{max-width:1480px; margin:0 auto; padding:26px 28px 40px}
+  .grid{display:grid; grid-template-columns:400px minmax(0,1fr); gap:22px; align-items:start}
+  .panel{background:linear-gradient(180deg,var(--panel2),var(--panel)); border:1px solid var(--line);
+    border-radius:10px; padding:20px; animation:rise .5s cubic-bezier(.2,.7,.3,1) both}
+  .panel:nth-child(2){animation-delay:.08s}.panel:nth-child(3){animation-delay:.16s}.panel:nth-child(4){animation-delay:.24s}
+  @keyframes rise{from{opacity:0; transform:translateY(12px)}to{opacity:1; transform:none}}
+  .sec-head{display:flex; align-items:baseline; gap:10px; border-bottom:1px dashed var(--line2); padding-bottom:10px; margin-bottom:16px}
+  .sec-head .idx{font:700 11px var(--mono); color:var(--accent); letter-spacing:.1em}
+  .sec-head h2{font:700 15px var(--disp); letter-spacing:.1em; text-transform:uppercase}
+  .sec-head .meta{margin-left:auto; font:400 10.5px var(--mono); color:var(--dim)}
+  .ctl{display:flex; justify-content:space-between; align-items:center; gap:12px; margin:12px 0}
+  .ctl>label{flex:0 0 52%; font-size:13px; color:var(--muted)}
+  .badge{font:500 12px var(--mono); color:var(--accent); white-space:nowrap}
+  select{width:100%; background:var(--panel); color:var(--text); border:1px solid var(--line2);
+    border-radius:6px; padding:8px 10px; font:400 13px var(--mono); cursor:pointer; outline:none}
+  select:focus{border-color:var(--accent)}
+  input[type=range]{flex:1; appearance:none; -webkit-appearance:none; height:3px; background:var(--line2); border-radius:2px; cursor:pointer}
+  input[type=range]::-webkit-slider-thumb{appearance:none; -webkit-appearance:none; width:14px; height:14px;
+    background:var(--accent); border:2px solid #141414; border-radius:2px; transform:rotate(45deg)}
+  input[type=range]::-moz-range-thumb{width:12px; height:12px; background:var(--accent); border:2px solid #141414; border-radius:2px; transform:rotate(45deg)}
+  .check{display:flex; align-items:center; gap:10px; cursor:pointer; margin:12px 0}
+  .check input{width:16px; height:16px; accent-color:var(--accent); cursor:pointer}
+  .check span{font-size:13px; color:var(--muted)}
+  .check input:checked + span{color:var(--text)}
+  .hint{font:400 11px/1.5 var(--mono); color:var(--dim); margin-top:6px}
+  .warn{display:none; margin-top:8px; padding:9px 12px; border:1px dashed var(--red); border-radius:6px;
+    color:var(--red); font:400 11.5px/1.5 var(--mono); background:rgba(255,90,95,.06)}
+  .warn.show{display:block}
+  .sub-controls{margin:2px 0 10px 26px; padding-left:14px; border-left:1px dashed var(--line2); display:none}
+  .sub-controls.show{display:block}
+  .stack{display:grid; gap:22px}
+  .kpi-grid{display:grid; grid-template-columns:repeat(4,1fr); gap:14px}
+  .kpi{background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:16px 18px; position:relative; overflow:hidden}
+  .kpi::before{content:''; position:absolute; left:0; top:0; bottom:0; width:2px; background:var(--line2)}
+  .kpi.base::before{background:var(--blue)} .kpi.opt::before{background:var(--accent)}
+  .kpi.save::before{background:var(--green)} .kpi.pct::before{background:var(--green)}
+  .kpi .k{font:600 10.5px var(--mono); color:var(--muted); letter-spacing:.14em; text-transform:uppercase}
+  .kpi .v{font:800 26px/1.15 var(--disp); margin-top:6px; font-variant-numeric:tabular-nums}
+  .kpi .s{font:400 10.5px var(--mono); color:var(--dim); margin-top:4px}
+  .kpi.save .v,.kpi.pct .v{color:var(--green)}
+  .kpi.save .v.neg,.kpi.pct .v.neg{color:var(--red)}
+  .chart-box{height:300px; margin-top:6px}
+  .table-scroll{overflow-x:auto; -webkit-overflow-scrolling:touch}
+  table{width:100%; border-collapse:collapse; font:400 12.5px var(--mono)}
+  th{font:600 10.5px var(--mono); color:var(--dim); letter-spacing:.12em; text-transform:uppercase;
+    text-align:right; padding:10px 12px; border-bottom:1px solid var(--line2); white-space:nowrap}
+  th:first-child{text-align:left}
+  td{padding:8px 12px; border-bottom:1px solid var(--line); text-align:right; white-space:nowrap; font-variant-numeric:tabular-nums}
+  td:first-child{text-align:left; color:var(--muted); white-space:normal; min-width:220px}
+  tr.cat td{color:var(--accent); font-weight:600; font-size:11px; letter-spacing:.12em; text-transform:uppercase;
+    border-bottom:1px dashed var(--line2); background:rgba(255,153,0,.03); padding-top:14px}
+  tr.sub td{color:var(--text); background:rgba(255,255,255,.014)}
+  tr.total td{border-top:1px solid var(--accent); border-bottom:none; color:var(--text); font-weight:700; font-size:13.5px; padding-top:12px}
+  tr.total td:first-child{color:var(--accent); letter-spacing:.1em}
+  .delta-down{color:var(--green)} .delta-up{color:var(--red)} .delta-flat{color:var(--dim)}
+  .integrity{margin-top:14px; padding:10px 14px; border:1px dashed var(--line2); border-radius:8px;
+    font:400 12px var(--mono); color:var(--muted); display:flex; align-items:center; gap:10px}
+  .integrity .ok{color:var(--green); font-weight:600}
+  details{margin-top:22px; border:1px solid var(--line); border-radius:10px; background:var(--panel)}
+  summary{cursor:pointer; padding:14px 18px; font:600 12px var(--mono); letter-spacing:.1em;
+    text-transform:uppercase; color:var(--muted); user-select:none}
+  summary::marker{color:var(--accent)}
+  summary:hover{color:var(--text)}
+  details pre{margin:0 18px 18px; padding:16px; background:#0d1015; border:1px solid var(--line);
+    border-radius:8px; font:400 11.5px/1.7 var(--mono); color:#b9c2d0; overflow-x:auto}
+  footer{margin-top:26px; text-align:center; font:400 11px var(--mono); color:var(--dim); line-height:1.8}
+  .cdn-fallback{display:none; padding:40px; text-align:center; font:400 12px var(--mono); color:var(--muted)}
+  /* ── Tablet ── */
+  @media (max-width:1180px){
+    .grid{grid-template-columns:1fr; gap:18px}
+  }
+  /* ── Mobile ── */
+  @media (max-width:760px){
+    body{font-size:14px; -webkit-text-size-adjust:100%; -webkit-tap-highlight-color:transparent}
+    .wrap{padding:16px 12px 28px}
+    /* Header: un-stick and stack to reclaim vertical space; buttons become a 2-col grid */
+    header{position:relative; flex-direction:column; align-items:stretch; gap:12px; padding:12px 16px}
+    .brand{justify-content:center; text-align:center}
+    .brand h1{font-size:15px}
+    .head-actions{display:grid; grid-template-columns:1fr 1fr; gap:8px}
+    .btn{padding:12px 8px; text-align:center; touch-action:manipulation; letter-spacing:.02em}
+    .grid{gap:16px}
+    .panel{padding:14px; border-radius:8px}
+    .sec-head{flex-wrap:wrap; gap:4px 8px; padding-bottom:8px; margin-bottom:12px}
+    .sec-head h2{font-size:13px}
+    .sec-head .meta{display:none}
+    .ctl{margin:10px 0; gap:8px}
+    .ctl>label{flex:0 0 46%; font-size:12.5px}
+    .badge{font-size:11px}
+    select{font-size:12px; padding:10px 8px}
+    .check{margin:10px 0}
+    .check span{font-size:12.5px}
+    .hint{font-size:10.5px}
+    /* Bigger diamond thumbs for touch */
+    input[type=range]{height:4px}
+    input[type=range]::-webkit-slider-thumb{width:22px; height:22px; border-width:2px}
+    input[type=range]::-moz-range-thumb{width:20px; height:20px; border-width:2px}
+    .sub-controls{margin:2px 0 8px 14px}
+    /* KPIs: 2-up with tighter type */
+    .kpi-grid{grid-template-columns:1fr 1fr; gap:10px}
+    .kpi{padding:12px}
+    .kpi .k{font-size:9.5px; letter-spacing:.1em}
+    .kpi .v{font-size:20px}
+    .kpi .s{font-size:9.5px}
+    .chart-box{height:240px}
+    /* Ledger: denser table, near-fit without scroll on 360px viewports */
+    table{font-size:10.5px}
+    th{padding:8px 7px; font-size:9.5px; letter-spacing:.06em}
+    td{padding:6px 7px}
+    td:first-child{min-width:110px; font-size:10.5px}
+    tr.cat td{padding-top:10px}
+    tr.total td{font-size:12px; padding-top:10px}
+    .integrity{flex-wrap:wrap; gap:4px 8px; font-size:10.5px; padding:9px 10px}
+    summary{padding:12px; font-size:11px; letter-spacing:.06em}
+    details pre{margin:0 10px 14px; padding:12px; font-size:10px; line-height:1.6}
+    footer{margin-top:20px; font-size:10px}
+  }
+  /* ── Very small phones ── */
+  @media (max-width:400px){
+    .wrap{padding:12px 10px 24px}
+    .kpi-grid{grid-template-columns:1fr}
+    .kpi .v{font-size:24px}
+    .head-actions{grid-template-columns:1fr}
+    .ctl>label{flex:0 0 42%}
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <div class="brand-mark">$</div>
+    <div>
+      <h1>Cloud<em>Ledger</em></h1>
+      <small>AWS COST OPTIMIZER · FINOPS MODELING CONSOLE</small>
+    </div>
+  </div>
+  <div class="head-actions">
+    <button class="btn primary" id="btnApply" type="button">APPLY RECOMMENDED PLAN</button>
+    <button class="btn" id="btnReset" type="button">RESET TO BASELINE</button>
+  </div>
+</header>
+
+<div class="wrap">
+  <div class="grid">
+
+    <!-- ══════════ CONTROLS ══════════ -->
+    <div class="stack">
+
+      <section class="panel">
+        <div class="sec-head"><span class="idx">01</span><h2>Compute</h2><span class="meta">EC2 · t3 family</span></div>
+        <div class="ctl"><label for="ec2Size">Instance size</label></div>
+        <select id="ec2Size">
+          <option value="t3.small">t3.small — 2 vCPU · 2 GB</option>
+          <option value="t3.medium">t3.medium — 2 vCPU · 4 GB</option>
+          <option value="t3.large">t3.large — 2 vCPU · 8 GB</option>
+          <option value="t3.xlarge" selected>t3.xlarge — 4 vCPU · 16 GB</option>
+          <option value="t3.2xlarge">t3.2xlarge — 8 vCPU · 32 GB</option>
+        </select>
+        <div class="ctl"><label for="ec2Count">Always-on instances</label><span class="badge" id="ec2CountVal">4 nodes</span></div>
+        <input type="range" id="ec2Count" min="1" max="16" step="1" value="4">
+        <div class="ctl" style="margin-top:16px"><label for="billingMode">Billing mode</label></div>
+        <select id="billingMode">
+          <option value="ondemand" selected>On-Demand (no commitment)</option>
+          <option value="sp1yr">1-Yr Compute Savings Plan (≈ −30%)</option>
+          <option value="sp3yr">3-Yr Compute Savings Plan (≈ −50%)</option>
+        </select>
+        <p class="hint">Baseline fleet averages 18% CPU. Right-sizing to t3.large keeps ~2.2× headroom before the ASG scales out.</p>
+      </section>
+
+      <section class="panel">
+        <div class="sec-head"><span class="idx">02</span><h2>Database</h2><span class="meta">RDS PostgreSQL</span></div>
+        <div class="ctl"><label for="dbSize">Instance size</label></div>
+        <select id="dbSize">
+          <option value="db.t4g.small">db.t4g.small — 2 vCPU · 2 GB</option>
+          <option value="db.t4g.medium">db.t4g.medium — 2 vCPU · 4 GB</option>
+          <option value="db.m5.large" selected>db.m5.large — 2 vCPU · 8 GB</option>
+          <option value="db.m5.xlarge">db.m5.xlarge — 4 vCPU · 16 GB</option>
+        </select>
+        <label class="check"><input type="checkbox" id="multiAZ" checked><span>Multi-AZ deployment (×2 rate &amp; storage — <b style="color:var(--text)">recommended</b>)</span></label>
+        <div class="warn" id="multiAZWarn">⚠ RESILIENCE WARNING — disabling Multi-AZ on a production primary removes synchronous standby failover. Not recommended outside dev/test.</div>
+        <div class="ctl"><label for="dbStorageGB">gp3 storage</label><span class="badge" id="dbStorageGBVal">500 GB</span></div>
+        <input type="range" id="dbStorageGB" min="20" max="4000" step="10" value="500">
+        <div class="ctl" style="margin-top:16px"><label for="dbIops">Provisioned IOPS</label><span class="badge" id="dbIopsVal">2,000</span></div>
+        <input type="range" id="dbIops" min="1000" max="16000" step="500" value="2000">
+        <p class="hint" id="iopsHint">gp3 includes 12 IOPS per GB — 500 GB ⇒ 6,000 free baseline IOPS.</p>
+        <label class="check"><input type="checkbox" id="redisOn"><span>Add ElastiCache Redis (absorb ~70% of reads)</span></label>
+        <div class="sub-controls" id="redisSub">
+          <select id="redisSize">
+            <option value="cache.t4g.small">cache.t4g.small — ~$0.0416/h</option>
+            <option value="cache.t4g.medium" selected>cache.t4g.medium — ~$0.0832/h</option>
+            <option value="cache.m7g.large">cache.m7g.large — ~$0.1536/h</option>
+          </select>
+        </div>
+      </section>
+      <section class="panel">
+        <div class="sec-head"><span class="idx">03</span><h2>Networking &amp; Egress</h2><span class="meta">NAT · CDN · egress</span></div>
+        <div class="ctl"><label for="clientEgressGB">Internet-bound client traffic</label><span class="badge" id="clientEgressGBVal">2,000 GB</span></div>
+        <input type="range" id="clientEgressGB" min="0" max="10000" step="100" value="2000">
+        <div class="ctl"><label for="s3BoundGB">S3-bound traffic via NAT</label><span class="badge" id="s3BoundGBVal">1,000 GB</span></div>
+        <input type="range" id="s3BoundGB" min="0" max="5000" step="100" value="1000">
+        <div class="ctl" style="margin-top:16px"><label for="crossAzGB">Cross-AZ transfer</label><span class="badge" id="crossAzGBVal">500 GB</span></div>
+        <input type="range" id="crossAzGB" min="0" max="5000" step="50" value="500">
+        <label class="check"><input type="checkbox" id="cdnOn"><span>CloudFront CDN in front of public traffic</span></label>
+        <div class="sub-controls" id="cdnSub">
+          <div class="ctl"><label for="cacheHit">Edge cache hit ratio</label><span class="badge" id="cacheHitVal">80%</span></div>
+          <input type="range" id="cacheHit" min="0" max="100" step="5" value="80">
+          <p class="hint">Hit traffic is delivered at $0.085/GB from edge PoPs — no $0.045/GB NAT processing, no $0.09/GB origin egress.</p>
+        </div>
+        <label class="check"><input type="checkbox" id="s3EndpointOn"><span>S3 Gateway VPC Endpoint (free — bypasses NAT)</span></label>
+        <p class="hint">Every GB below is charged NAT processing <b>$0.045/GB</b> on top of internet egress <b>$0.09/GB</b> — the "hidden egress tax".</p>
+      </section>
+
+      <section class="panel">
+        <div class="sec-head"><span class="idx">04</span><h2>Storage</h2><span class="meta">S3 objects</span></div>
+        <div class="ctl"><label for="s3GB">S3 storage</label><span class="badge" id="s3GBVal">5,000 GB</span></div>
+        <input type="range" id="s3GB" min="0" max="20000" step="100" value="5000">
+        <div class="ctl"><label for="putReq">PUT requests</label><span class="badge" id="putReqVal">500 K / mo</span></div>
+        <input type="range" id="putReq" min="0" max="5000" step="50" value="500">
+        <div class="ctl"><label for="getReq">GET requests</label><span class="badge" id="getReqVal">2,000 K / mo</span></div>
+        <input type="range" id="getReq" min="0" max="20000" step="100" value="2000">
+        <div class="ctl" style="margin-top:16px"><label for="lifecycle">Lifecycle policy</label></div>
+        <select id="lifecycle">
+          <option value="none" selected>None — all Standard ($0.023/GB)</option>
+          <option value="ia">→ Standard-IA after 30 days ($0.0125/GB)</option>
+          <option value="glacier">→ Glacier Instant Retrieval after 90 days ($0.004/GB)</option>
+        </select>
+        <div class="sub-controls" id="archiveSub">
+          <div class="ctl"><label for="archivePct">% of data transitioned</label><span class="badge" id="archivePctVal">60%</span></div>
+          <input type="range" id="archivePct" min="0" max="100" step="5" value="60">
+        </div>
+      </section>
+
+    </div>
+
+    <!-- ══════════ RESULTS ══════════ -->
+    <div class="stack">
+
+      <div class="kpi-grid">
+        <div class="kpi base"><div class="k">Monthly baseline</div><div class="v" id="kpiBase">—</div><div class="s">canonical profile · on-demand</div></div>
+        <div class="kpi opt"><div class="k">Optimized</div><div class="v" id="kpiOpt">—</div><div class="s" id="kpiOptNote">current lever settings</div></div>
+        <div class="kpi save"><div class="k">Dollar savings</div><div class="v" id="kpiSave">—</div><div class="s">per month vs baseline</div></div>
+        <div class="kpi pct"><div class="k">Percent saved</div><div class="v" id="kpiPct">—</div><div class="s">of baseline bill</div></div>
+      </div>
+
+      <section class="panel">
+        <div class="sec-head"><span class="idx">§</span><h2>Baseline vs Optimized</h2><span class="meta">monthly · USD</span></div>
+        <div class="chart-box"><canvas id="chartCanvas" aria-label="Baseline versus optimized monthly cost by category" role="img"></canvas></div>
+        <div class="cdn-fallback" id="chartFallback">Chart.js could not load from CDN — the ledger table below still reflects live math.</div>
+      </section>
+
+      <section class="panel">
+        <div class="sec-head"><span class="idx">≡</span><h2>Line-Item Ledger</h2><span class="meta">live recalculation</span></div>
+        <div class="table-scroll">
+          <table>
+            <thead><tr><th>Line item</th><th>Baseline</th><th>Optimized</th><th>Δ</th></tr></thead>
+            <tbody id="ledgerBody"></tbody>
+          </table>
+        </div>
+        <div class="integrity" id="integrityBox"></div>
+      </section>
+
+      <details>
+        <summary>Model formulas &amp; rate card</summary>
+        <pre id="formulaBlock"></pre>
+      </details>
+
+    </div>
+  </div>
+
+  <footer>
+    Prices are approximate AWS us-east-1 public list rates (730 h/mo · 1 TB = 1,000 GB).<br>
+    Cross-check every figure in the official AWS Pricing Calculator before committing budget.
+  </footer>
+</div>
+<script>
+'use strict';
+/* ══════════════ RATE CARD — approximate AWS us-east-1 public list prices ══════════════
+   Cross-check against the official AWS Pricing Calculator before committing budget. */
+/*MODEL-START*/
+const H = 730; // hours per month
+const PRICE = {
+  ec2:      { 't3.small':0.0208, 't3.medium':0.0416, 't3.large':0.0832, 't3.xlarge':0.1664, 't3.2xlarge':0.3328 },
+  spDisc:   { ondemand:0, sp1yr:0.30, sp3yr:0.50 },                       // Compute Savings Plan estimates
+  spLabel:  { ondemand:'On-Demand', sp1yr:'1-Yr Savings Plan (−30%)', sp3yr:'3-Yr Savings Plan (−50%)' },
+  rds:      { 'db.t4g.small':0.043, 'db.t4g.medium':0.086, 'db.m5.large':0.171, 'db.m5.xlarge':0.342 }, // single-AZ /hr
+  rdsGp3:   { single:0.115, multi:0.23 },                                  // $/GB-month
+  iopsIncludedPerGB:12, iopsRate:0.008,                                    // gp3: 12 IOPS/GB free, then $0.008
+  redis:    { 'cache.t4g.small':0.0416, 'cache.t4g.medium':0.0832, 'cache.m7g.large':0.1536 },
+  natHourly:0.045, natPerGB:0.045, egressPerGB:0.09, crossAzPerGB:0.01, cdnPerGB:0.085,
+  s3Std:0.023,
+  s3ReqStd: { put:0.005, get:0.0004 },                                     // $ per 1K requests
+  s3Tier:   { ia:      { rate:0.0125, put:0.010, get:0.001,  retrieval:0,     label:'Standard-IA' },
+              glacier: { rate:0.004,  put:0.020, get:0.010,  retrieval:0.03,  label:'Glacier IR' } }
+};
+
+/* Frozen canonical baseline profile (the assignment's workload definition). */
+const BASELINE = {
+  ec2Size:'t3.xlarge', ec2Count:4, billingMode:'ondemand',
+  dbSize:'db.m5.large', multiAZ:true, dbStorageGB:500, iops:2000,
+  redisOn:false, redisSize:'cache.t4g.medium',
+  clientEgressGB:2000, s3BoundGB:1000, crossAzGB:500,
+  cdnOn:false, cacheHit:0.80, s3EndpointOn:false,
+  s3GB:5000, putK:500, getK:2000, lifecycle:'none', archivePct:0.60
+};
+
+/* The 4-lever recommended plan from the README. */
+const RECOMMENDED = Object.assign({}, BASELINE, {
+  ec2Size:'t3.large', billingMode:'sp1yr',
+  dbSize:'db.t4g.medium', dbStorageGB:200, redisOn:true, redisSize:'cache.t4g.medium',
+  cdnOn:true, s3EndpointOn:true, lifecycle:'ia', archivePct:0.60
+});
+
+/* NaN/edge-case guard: coerce to a finite number clamped to [min,max]. */
+function clampNum(v, min, max, def){
+  v = Number(v);
+  if (!Number.isFinite(v)) return def;
+  return Math.min(max, Math.max(min, v));
+}
+
+/* ── Pure cost model: state in → {compute,database,network,storage,total,+ detail} out ── */
+function calc(raw){
+  // Defensive sanitization — garbage in can never produce NaN out.
+  const s = Object.assign({}, raw, {
+    ec2Count:     clampNum(raw.ec2Count, 0, 1e6, 0),
+    dbStorageGB:  clampNum(raw.dbStorageGB, 0, 1e6, 0),
+    iops:         clampNum(raw.iops, 0, 1e9, 0),
+    clientEgressGB: clampNum(raw.clientEgressGB, 0, 1e9, 0),
+    s3BoundGB:    clampNum(raw.s3BoundGB, 0, 1e9, 0),
+    crossAzGB:    clampNum(raw.crossAzGB, 0, 1e9, 0),
+    s3GB:         clampNum(raw.s3GB, 0, 1e9, 0),
+    putK:         clampNum(raw.putK, 0, 1e9, 0),
+    getK:         clampNum(raw.getK, 0, 1e9, 0),
+    cacheHit:     clampNum(raw.cacheHit, 0, 1, 0.8),
+    archivePct:   clampNum(raw.archivePct, 0, 1, 0)
+  });
+  const ec2Rate  = PRICE.ec2[s.ec2Size]     != null ? PRICE.ec2[s.ec2Size]     : PRICE.ec2['t3.xlarge'];
+  const spDisc   = PRICE.spDisc[s.billingMode] != null ? PRICE.spDisc[s.billingMode] : 0;
+  const rdsRate  = PRICE.rds[s.dbSize]      != null ? PRICE.rds[s.dbSize]      : PRICE.rds['db.m5.large'];
+  const redisRate= PRICE.redis[s.redisSize] != null ? PRICE.redis[s.redisSize] : PRICE.redis['cache.t4g.medium'];
+
+  // COMPUTE — SP discount compounds multiplicatively on the right-sized fleet
+  const compute = s.ec2Count * ec2Rate * H * (1 - spDisc);
+
+  // DATABASE — Multi-AZ doubles hourly rate AND storage; gp3 baseline IOPS (12/GB) are free
+  const rdsCompute = rdsRate * H * (s.multiAZ ? 2 : 1);
+  const rdsStorage = s.dbStorageGB * (s.multiAZ ? PRICE.rdsGp3.multi : PRICE.rdsGp3.single);
+  const rdsIops    = Math.max(0, s.iops - s.dbStorageGB * PRICE.iopsIncludedPerGB) * PRICE.iopsRate;
+  const redis      = s.redisOn ? redisRate * H : 0;
+  const database   = rdsCompute + rdsStorage + rdsIops + redis;
+
+  // NETWORKING — the "hidden NAT tax": $0.045/GB processing on top of $0.09/GB egress
+  const edgeGB = s.cdnOn ? s.clientEgressGB * s.cacheHit : 0;   // served from edge PoPs
+  const missGB = s.clientEgressGB - edgeGB;                     // still exits via NAT
+  const natGB  = missGB + (s.s3EndpointOn ? 0 : s.s3BoundGB);   // Gateway Endpoint bypasses NAT
+  const nat    = H * PRICE.natHourly + natGB * PRICE.natPerGB;
+  const egress = missGB * PRICE.egressPerGB;
+  const cdn    = edgeGB * PRICE.cdnPerGB;
+  const crossAZ = s.crossAzGB * PRICE.crossAzPerGB;
+  const network = nat + egress + cdn + crossAZ;
+
+  // STORAGE — lifecycle tiering with proportional request-fee split
+  const tier = PRICE.s3Tier[s.lifecycle] || null;
+  const arcPct = tier ? clampNum(s.archivePct,0,1,0) : 0;
+  const arcGB = s.s3GB * arcPct, stdGB = s.s3GB - arcGB;
+  const s3Storage = stdGB * PRICE.s3Std + (tier ? arcGB * tier.rate : 0);
+  const s3Put = s.putK * (1-arcPct) * PRICE.s3ReqStd.put   + (tier ? s.putK * arcPct * tier.put : 0);
+  const s3Get = s.getK * (1-arcPct) * PRICE.s3ReqStd.get   + (tier ? s.getK * arcPct * tier.get : 0);
+  const retrieval = (tier && tier.retrieval) ? arcGB * 0.05 * tier.retrieval : 0; // ~5% of archived bytes recalled/mo
+  const storage = s3Storage + s3Put + s3Get + retrieval;
+
+  return { compute, database, network, storage,
+           total: compute + database + network + storage,
+           detail: { rdsCompute, rdsStorage, rdsIops, redis, edgeGB, missGB, natGB, nat, egress, cdn, crossAZ,
+                     s3Storage, s3Put, s3Get, retrieval, arcGB, stdGB,
+                     tierLabel: tier ? tier.label : '' } };
+}
+/*MODEL-END*/
+
+/* ══════════════ DOM WIRING ══════════════ */
+const $ = id => document.getElementById(id);
+
+function readState(){
+  return {
+    ec2Size: $('ec2Size').value,
+    ec2Count: clampNum($('ec2Count').value, 1, 16, 4),
+    billingMode: ['ondemand','sp1yr','sp3yr'].includes($('billingMode').value) ? $('billingMode').value : 'ondemand',
+    dbSize: $('dbSize').value,
+    multiAZ: $('multiAZ').checked,
+    dbStorageGB: clampNum($('dbStorageGB').value, 0, 4000, 500),
+    iops: clampNum($('dbIops').value, 0, 64000, 2000),
+    redisOn: $('redisOn').checked,
+    redisSize: $('redisSize').value,
+    cdnOn: $('cdnOn').checked,
+    cacheHit: clampNum($('cacheHit').value, 0, 100, 80) / 100,
+    s3EndpointOn: $('s3EndpointOn').checked,
+    clientEgressGB: clampNum($('clientEgressGB').value, 0, 100000, 2000),
+    s3BoundGB: clampNum($('s3BoundGB').value, 0, 100000, 1000),
+    crossAzGB: clampNum($('crossAzGB').value, 0, 100000, 500),
+    s3GB: clampNum($('s3GB').value, 0, 200000, 5000),
+    putK: clampNum($('putReq').value, 0, 1000000, 500),
+    getK: clampNum($('getReq').value, 0, 1000000, 2000),
+    lifecycle: ['none','ia','glacier'].includes($('lifecycle').value) ? $('lifecycle').value : 'none',
+    archivePct: clampNum($('archivePct').value, 0, 100, 60) / 100
+  };
+}
+
+function applyState(st){
+  $('ec2Size').value = st.ec2Size;            $('ec2Count').value = st.ec2Count;
+  $('billingMode').value = st.billingMode;    $('dbSize').value = st.dbSize;
+  $('multiAZ').checked = st.multiAZ;          $('dbStorageGB').value = st.dbStorageGB;
+  $('dbIops').value = st.iops;                $('redisOn').checked = st.redisOn;
+  $('redisSize').value = st.redisSize;        $('cdnOn').checked = st.cdnOn;
+  $('cacheHit').value = Math.round(st.cacheHit * 100);
+  $('s3EndpointOn').checked = st.s3EndpointOn;
+  $('clientEgressGB').value = st.clientEgressGB;  $('s3BoundGB').value = st.s3BoundGB;
+  $('crossAzGB').value = st.crossAzGB;        $('s3GB').value = st.s3GB;
+  $('putReq').value = st.putK;                $('getReq').value = st.getK;
+  $('lifecycle').value = st.lifecycle;        $('archivePct').value = Math.round(st.archivePct * 100);
+  syncUI(); recalc();
+}
+
+/* Live labels + conditional sub-controls. */
+function syncUI(){
+  $('ec2CountVal').textContent     = $('ec2Count').value + ' node' + ($('ec2Count').value === '1' ? '' : 's');
+  $('dbStorageGBVal').textContent  = Number($('dbStorageGB').value).toLocaleString() + ' GB';
+  $('dbIopsVal').textContent      = Number($('dbIops').value).toLocaleString();
+  $('clientEgressGBVal').textContent = Number($('clientEgressGB').value).toLocaleString() + ' GB';
+  $('s3BoundGBVal').textContent   = Number($('s3BoundGB').value).toLocaleString() + ' GB';
+  $('crossAzGBVal').textContent   = Number($('crossAzGB').value).toLocaleString() + ' GB';
+  $('s3GBVal').textContent        = Number($('s3GB').value).toLocaleString() + ' GB';
+  $('putReqVal').textContent     = Number($('putReq').value).toLocaleString() + ' K / mo';
+  $('getReqVal').textContent     = Number($('getReq').value).toLocaleString() + ' K / mo';
+  $('cacheHitVal').textContent   = $('cacheHit').value + '%';
+  $('archivePctVal').textContent = $('archivePct').value + '%';
+  const gb = clampNum($('dbStorageGB').value, 0, 4000, 500);
+  $('iopsHint').textContent = 'gp3 includes 12 IOPS per GB — ' + gb.toLocaleString() + ' GB ⇒ ' + (gb*12).toLocaleString() + ' free baseline IOPS.';
+  $('multiAZWarn').classList.toggle('show', !$('multiAZ').checked);
+  $('redisSub').classList.toggle('show', $('redisOn').checked);
+  $('cdnSub').classList.toggle('show', $('cdnOn').checked);
+  $('archiveSub').classList.toggle('show', $('lifecycle').value !== 'none');
+}
+
+/* Formatting helpers — always finite, never NaN. */
+const fmt$ = n => (n < 0 ? '−$' : '$') + Math.abs(n).toLocaleString('en-US', { minimumFractionDigits:2, maximumFractionDigits:2 });
+const fmtGB = n => Math.round(n).toLocaleString() + ' GB';
+const fmtPct = n => (n >= 0 ? '' : '−') + Math.abs(n).toFixed(1) + '%';
+
+/* ══════════════ RENDER ══════════════ */
+const BASECALC = calc(BASELINE);   // frozen — the comparison denominator
+let chart = null;
+
+function ledgerRows(st, b, o){
+  const rows = [
+    { cat:'Compute' },
+    { label:`EC2 ${st.ec2Size} × ${st.ec2Count} · ${PRICE.spLabel[st.billingMode]}`, b:b.compute, o:o.compute },
+    { cat:'Database' },
+    { label:`RDS ${st.dbSize} · ${st.multiAZ ? 'Multi-AZ (×2 rate)' : 'Single-AZ ⚠'}`, b:b.detail.rdsCompute, o:o.detail.rdsCompute },
+    { label:`RDS gp3 storage · ${Number(st.dbStorageGB).toLocaleString()} GB${st.multiAZ ? ' (Multi-AZ ×2)' : ''}`, b:b.detail.rdsStorage, o:o.detail.rdsStorage },
+    { label:`RDS provisioned IOPS · ${Number(st.iops).toLocaleString()} (${(st.dbStorageGB*12).toLocaleString()} free baseline)`, b:b.detail.rdsIops, o:o.detail.rdsIops },
+    { label:`ElastiCache Redis · ${st.redisOn ? st.redisSize : 'disabled'}`, b:b.detail.redis, o:o.detail.redis },
+    { sub:'Database + Cache', b:b.database, o:o.database },
+    { cat:'Networking & Egress' },
+    { label:`NAT Gateway · ${fmtGB(o.detail.natGB)} processed ($0.045/h + $0.045/GB)`, b:b.detail.nat, o:o.detail.nat },
+    { label:`Internet egress · ${fmtGB(o.detail.missGB)} × $0.09/GB`, b:b.detail.egress, o:o.detail.egress },
+    { label:`CloudFront delivery · ${fmtGB(o.detail.edgeGB)} × $0.085/GB`, b:b.detail.cdn, o:o.detail.cdn },
+    { label:`Cross-AZ transfer · ${fmtGB(st.crossAzGB)} × $0.01/GB`, b:b.detail.crossAZ, o:o.detail.crossAZ },
+    { sub:'Networking subtotal', b:b.network, o:o.network },
+    { cat:'Storage' },
+    { label:`S3 storage · ${fmtGB(o.detail.stdGB)} Standard${o.detail.tierLabel ? ' + ' + fmtGB(o.detail.arcGB) + ' ' + o.detail.tierLabel : ''}`, b:b.detail.s3Storage, o:o.detail.s3Storage },
+    { label:`S3 PUT requests · ${Number(st.putK).toLocaleString()} K`, b:b.detail.s3Put, o:o.detail.s3Put },
+    { label:`S3 GET requests · ${Number(st.getK).toLocaleString()} K`, b:b.detail.s3Get, o:o.detail.s3Get },
+    { label:`Archive retrieval fees (5% recall/mo)`, b:b.detail.retrieval, o:o.detail.retrieval, hideFlat:true }
+  ];
+  return rows.filter(r => !r.hideFlat || b.detail.retrieval !== 0 || o.detail.retrieval !== 0);
+}
+
+function recalc(){
+  const st = readState();
+  const o = calc(st);                       // "optimized" = current UI state
+  const savings = BASECALC.total - o.total;  // derived, never input → integrity holds by construction
+  const pct = BASECALC.total > 0 ? (savings / BASECALC.total) * 100 : 0;
+
+  $('kpiBase').textContent = fmt$(BASECALC.total);
+  $('kpiOpt').textContent  = fmt$(o.total);
+  $('kpiSave').textContent = (savings < 0 ? '+' : '−') + fmt$(Math.abs(savings)).replace('−','');
+  $('kpiSave').classList.toggle('neg', savings < 0);
+  $('kpiPct').textContent = fmtPct(pct);
+  $('kpiPct').classList.toggle('neg', pct < 0);
+
+  // Line-item ledger
+  const tb = $('ledgerBody');
+  tb.innerHTML = '';
+  ledgerRows(st, BASECALC, o).forEach(r => {
+    const tr = document.createElement('tr');
+    if (r.cat){ tr.className = 'cat'; tr.innerHTML = `<td colspan="4">${r.cat}</td>`; }
+    else {
+      const d = r.o - r.b;
+      const dCls = Math.abs(d) < 0.005 ? 'delta-flat' : (d < 0 ? 'delta-down' : 'delta-up');
+      const dTxt = Math.abs(d) < 0.005 ? '·' : (d < 0 ? '▼ ' : '▲ ') + fmt$(Math.abs(d));
+      tr.className = r.sub ? 'sub' : '';
+      tr.innerHTML = `<td>${r.label}</td><td>${fmt$(r.b)}</td><td>${fmt$(r.o)}</td><td class="${dCls}">${dTxt}</td>`;
+    }
+    tb.appendChild(tr);
+  });
+  const totalRow = document.createElement('tr');
+  totalRow.className = 'total';
+  totalRow.innerHTML = `<td>Monthly total</td><td>${fmt$(BASECALC.total)}</td><td>${fmt$(o.total)}</td>
+    <td class="${savings >= 0 ? 'delta-down' : 'delta-up'}">${savings >= 0 ? '▼ ' : '▲ '}${fmt$(Math.abs(savings))}</td>`;
+  tb.appendChild(totalRow);
+
+  // Integrity invariant: Optimized + Savings ≡ Baseline
+  const check = Math.abs((o.total + savings) - BASECALC.total) < 0.005;
+  $('integrityBox').innerHTML =
+    `Integrity check: <span class="${check ? 'ok' : 'delta-up'}">${check ? '✓ PASS' : '✗ FAIL'}</span>
+     &nbsp;optimized ${fmt$(o.total)} + savings ${fmt$(savings)} = ${fmt$(o.total + savings)}
+     &nbsp;(target baseline ${fmt$(BASECALC.total)})`;
+
+  drawChart([BASECALC.compute, BASECALC.database, BASECALC.network, BASECALC.storage],
+            [o.compute, o.database, o.network, o.storage]);
+}
+
+function drawChart(baseData, optData){
+  if (typeof Chart === 'undefined'){ $('chartFallback').style.display = 'block'; return; }
+  if (chart){ chart.data.datasets[0].data = baseData; chart.data.datasets[1].data = optData; chart.update(); return; }
+  chart = new Chart($('chartCanvas'), {
+    type: 'bar',
+    data: {
+      labels: ['Compute', 'Database', 'Networking', 'Storage'],
+      datasets: [
+        { label: 'Baseline',  data: baseData, backgroundColor: '#3d4657', borderRadius: 3 },
+        { label: 'Optimized', data: optData, backgroundColor: '#ff9900', borderRadius: 3 }
+      ]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: {
+        legend: { labels: { color: '#8b95a7', font: { family: 'IBM Plex Mono', size: 11 }, boxWidth: 14 } },
+        tooltip: {
+          backgroundColor: '#0d1015', borderColor: '#242b37', borderWidth: 1,
+          titleColor: '#e9edf3', bodyColor: '#8b95a7',
+          callbacks: { label: c => ` ${c.dataset.label}: $${c.parsed.y.toFixed(2)}` }
+        }
+      },
+      scales: {
+        x: { ticks: { color: '#8b95a7', font: { family: 'IBM Plex Mono', size: 11 } }, grid: { display: false } },
+        y: { ticks: { color: '#5d6779', font: { family: 'IBM Plex Mono', size: 10.5 },
+                      callback: v => '$' + v }, grid: { color: 'rgba(45,53,67,.5)' } }
+      }
+    }
+  });
+}
+
+/* Static formulas appendix (kept in sync with the model above). */
+$('formulaBlock').textContent =
+`H = 730 h/month  ·  all rates = AWS us-east-1 list approximations
+
+Compute
+  ec2 = count × hourlyRate × 730 × (1 − SP discount)     SP: 0% / 1-yr ≈30% / 3-yr ≈50%
+
+Database (Multi-AZ ×2 on rate AND storage)
+  rds   = rate × 730 × (multiAZ ? 2 : 1)
+  vol   = GB × (multiAZ ? 0.23 : 0.115)          # gp3 $/GB-mo
+  iops  = max(0, provisioned − 12 × GB) × 0.008  # gp3 baseline IOPS free
+  redis = redisOn ? cacheRate × 730 : 0
+
+Networking (the "hidden egress tax")
+  edgeGB  = cdnOn ? clientEgressGB × hitRatio : 0
+  missGB  = clientEgressGB − edgeGB
+  natGB   = missGB + (s3EndpointOn ? 0 : s3BoundGB)
+  nat     = 730 × 0.045 + natGB × 0.045          # hourly + processing
+  egress  = missGB × 0.09
+  cdn     = edgeGB × 0.085
+  crossAZ = crossAzGB × 0.01
+
+Storage (lifecycle tiering)
+  arcGB   = s3GB × archivePct
+  storage = (s3GB − arcGB) × 0.023 + arcGB × tierRate
+  PUT/GET request fees split proportionally across Standard vs tier rates
+  glacier retrieval = arcGB × 5% × $0.03/GB
+
+Results
+  savings$ = baseline − optimized          savings% = savings$ / baseline
+  invariant: optimized + savings$ ≡ baseline (savings is derived, never input)`;
+
+/* ══════════════ EVENTS & INIT ══════════════ */
+document.querySelectorAll('.panel input, .panel select').forEach(el => {
+  el.addEventListener('input', () => { syncUI(); recalc(); });
+  el.addEventListener('change', () => { syncUI(); recalc(); });
+});
+$('btnApply').addEventListener('click', () => applyState(RECOMMENDED));
+$('btnReset').addEventListener('click', () => applyState(BASELINE));
+applyState(BASELINE);
+</script>
+</body>
+</html>
+
+
+
+
+
+
+

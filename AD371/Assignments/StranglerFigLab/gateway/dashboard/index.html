@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Strangler Fig Control Console - AD371</title>
+<link rel="icon" href="/favicon.ico" sizes="16x16 32x32">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,600;0,9..144,700;1,9..144,600&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#0c110d;--panel:#121a13;--panel2:#0e150f;
+  --ink:#e9e4d4;--muted:#8f9b85;--line:#233021;
+  --leaf:#a9d468;--leaf-dim:#4f6a33;
+  --ochre:#d9a441;--ochre-dim:#6e5526;
+  --red:#e0645c;--blue:#84b7cc;
+  --mono:'IBM Plex Mono',Consolas,'Courier New',monospace;
+  --disp:'Fraunces',Georgia,serif;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{background:var(--bg);color:var(--ink);font-family:var(--mono);font-size:14px;line-height:1.55;-webkit-font-smoothing:antialiased}
+body::before{content:"";position:fixed;inset:0;z-index:40;pointer-events:none;background:repeating-linear-gradient(0deg,rgba(233,228,212,.022) 0 1px,transparent 1px 3px)}
+body::after{content:"";position:fixed;inset:0;z-index:39;pointer-events:none;background:radial-gradient(120% 85% at 50% -5%,transparent 55%,rgba(0,0,0,.55))}
+.wrap{max-width:1180px;margin:0 auto;padding:30px 22px 64px;position:relative;z-index:50}
+header{display:flex;justify-content:space-between;align-items:flex-end;gap:18px;flex-wrap:wrap;border-bottom:1px solid var(--line);padding-bottom:20px;margin-bottom:24px}
+.overline{font-size:10.5px;letter-spacing:.3em;color:var(--muted);text-transform:uppercase;margin-bottom:10px}
+h1{font-family:var(--disp);font-weight:700;font-size:clamp(27px,4.2vw,42px);line-height:1.05;letter-spacing:.005em;display:flex;align-items:center;gap:14px}
+h1 em{font-style:italic;color:var(--leaf)}
+h1 svg{flex:none;width:.85em;height:.85em;color:var(--leaf);opacity:.9}
+.sub{color:var(--muted);font-size:12px;margin-top:9px;max-width:62ch}
+.pill{display:inline-flex;align-items:center;gap:9px;border:1px solid var(--line);border-radius:999px;padding:7px 14px;font-size:10.5px;letter-spacing:.14em;color:var(--muted);white-space:nowrap}
+.pill .dot{width:7px;height:7px;border-radius:50%;background:var(--muted)}
+.pill.ok{color:var(--leaf);border-color:var(--leaf-dim)}
+.pill.ok .dot{background:var(--leaf)}
+.pill.bad{color:var(--red);border-color:#6b3733}
+.pill.bad .dot{background:var(--red)}
+main{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:18px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:18px}
+.panel.wide{grid-column:1/-1}
+h2{font-family:var(--disp);font-size:18px;font-weight:600;letter-spacing:.01em}
+.hint{color:var(--muted);font-size:11.5px;margin:5px 0 14px}
+.sweep{width:100%;font-family:var(--mono);font-size:11px;letter-spacing:.22em;padding:11px;margin-bottom:14px;cursor:pointer;color:var(--ink);background:var(--panel2);border:1px solid var(--line);border-radius:7px;transition:border-color .18s,color .18s}
+.sweep:hover{border-color:var(--leaf);color:var(--leaf)}
+.sweep:disabled{opacity:.45;cursor:wait}
+.probe{background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:13px 14px;margin-bottom:11px}
+.probe-top{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+.method{font-size:10px;letter-spacing:.16em;color:var(--blue);border:1px solid #2b4653;border-radius:4px;padding:2px 7px}
+.path{font-size:13px;font-weight:600}
+.expect{font-size:9.5px;letter-spacing:.15em;border-radius:4px;padding:2.5px 8px}
+.expect.legacy{color:var(--ochre);border:1px solid var(--ochre-dim)}
+.expect.modern{color:var(--leaf);border:1px solid var(--leaf-dim)}
+.run{margin-left:auto;font-family:var(--mono);font-size:10.5px;letter-spacing:.16em;padding:6px 14px;cursor:pointer;color:var(--ink);background:transparent;border:1px solid var(--line);border-radius:6px;transition:.18s}
+.run:hover{border-color:var(--leaf);color:var(--leaf)}
+.run:disabled{opacity:.4;cursor:wait}
+.canary{display:flex;align-items:center;gap:8px;margin-top:10px;font-size:11px;color:var(--muted);cursor:pointer;user-select:none}
+.canary input{accent-color:var(--ochre)}
+.result{display:none;margin-top:12px;border-top:1px dashed var(--line);padding-top:12px}
+.result.show{display:block;animation:rise .3s ease}
+@keyframes rise{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
+.rrow{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:12px}
+.status{font-weight:600;padding:2px 9px;border-radius:4px;border:1px solid var(--line)}
+.status.ok{color:var(--leaf);border-color:var(--leaf-dim)}
+.status.err{color:var(--red);border-color:#6b3733}
+.badge{font-size:10px;letter-spacing:.14em;padding:3px 9px;border-radius:4px;font-weight:600}
+.badge.legacy{color:#0c110d;background:var(--ochre)}
+.badge.modern{color:#0c110d;background:var(--leaf)}
+.badge.unknown{color:var(--red);border:1px solid #6b3733}
+.servedby{color:var(--muted);font-size:10.5px}
+.lat{font-weight:600;margin-left:auto}
+.drift{width:100%;color:var(--red);font-size:10.5px}
+.bar{flex:1;min-width:130px;height:5px;background:var(--line);border-radius:3px;overflow:hidden}
+.bar i{display:block;height:100%;width:0;border-radius:3px;transition:width .45s ease}
+.blob{margin-top:10px;max-height:185px;overflow:auto;background:#0a0e0a;border:1px solid var(--line);border-radius:6px;padding:10px;font-size:10.8px;color:#c9d4bc;white-space:pre-wrap;word-break:break-word}
+.tblwrap{max-height:300px;overflow:auto;border:1px solid var(--line);border-radius:7px}
+table.tbl{width:100%;border-collapse:collapse;font-size:11.5px}
+.tbl th{position:sticky;top:0;background:var(--panel2);color:var(--muted);font-size:9.5px;letter-spacing:.14em;text-align:left;padding:8px 9px;border-bottom:1px solid var(--line)}
+.tbl td{padding:6.5px 9px;border-top:1px solid #1b251b;vertical-align:top}
+.tbl td.dim{color:var(--muted)}
+.tally{display:flex;gap:22px;flex-wrap:wrap;margin-top:13px;font-size:11px;color:var(--muted)}
+.tally b{display:block;font-size:17px;color:var(--ink);font-weight:600}
+.tally .t-legacy b{color:var(--ochre)}
+.tally .t-modern b{color:var(--leaf)}
+.tally .t-fail b{color:var(--red)}
+code{font-family:var(--mono);font-size:11px;color:var(--leaf);background:#0a0e0a;border:1px solid var(--line);border-radius:4px;padding:2px 7px}
+ol.drill{margin:0;padding-left:20px;display:grid;gap:11px;font-size:12px}
+ol.drill li{color:#c9d4bc}
+ol.drill .k{color:var(--muted);display:block;margin-top:4px;font-size:11px}
+.route-note{font-size:10.5px;color:var(--muted);margin-top:8px}
+footer{margin-top:26px;color:var(--muted);font-size:11px;border-top:1px solid var(--line);padding-top:16px;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+@media (max-width:900px){
+  main{grid-template-columns:1fr}
+  .panel{grid-column:1/-1}
+  .lat{margin-left:0}
+}
+</style>
+</head><body>
+<div class="wrap">
+
+  <header>
+    <div>
+      <div class="overline">AD371 &middot; Application Modernization &middot; Strangler Fig Pattern</div>
+      <h1>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3c-5 2-8 7-6.5 13C7 21 12 22 12 22s5-1 6.5-6C20 10 17 5 12 3Z"/><path d="M12 3v19"/><path d="M12 9c-2 .5-3.5 2-4 4"/><path d="M12 13c2-.5 3.5-2 4-4"/></svg>
+        Migration <em>Control Console</em>
+      </h1>
+      <div class="sub">Every probe below is issued against the single gateway origin (http://localhost:8080). This page is itself served by the gateway, so all traffic stays on one origin - no CORS, no direct backend access. The console proves, request by request, whether the legacy monolith or the modernized microservice answered, and how long it took.</div>
+    </div>
+    <div class="pill" id="gw-pill"><span class="dot"></span><span id="gw-state">GATEWAY :8080 &mdash; CHECKING</span></div>
+  </header>
+
+  <main>
+    <section class="panel">
+      <h2>Route probes</h2>
+      <div class="hint">Each probe exercises one public route through the strangler facade. The served-by badge is read from the response header X-Served-By set by whichever backend actually answered.</div>
+      <button class="sweep" id="sweep" type="button">RUN FULL ROUTE SWEEP</button>
+      <div id="probes"></div>
+    </section>
+
+    <aside class="panel">
+      <h2>Request log</h2>
+      <div class="hint">Chronological record of every probe issued from this console. Failures (502 from the gateway) appear here with their status, proving the backend failure is contained.</div>
+      <div class="tblwrap">
+        <table class="tbl">
+          <thead><tr><th>TIME</th><th>ROUTE</th><th>SERVED BY</th><th>STATUS</th><th>LATENCY</th></tr></thead>
+          <tbody id="log-body"></tbody>
+        </table>
+      </div>
+      <div class="tally">
+        <div class="t-legacy">LEGACY-SERVED<b id="t-legacy">0</b></div>
+        <div class="t-modern">MODERN-SERVED<b id="t-modern">0</b></div>
+        <div class="t-fail">FAILED / 502<b id="t-fail">0</b></div>
+      </div>
+    </aside>
+
+    <section class="panel wide">
+      <h2>Gateway routing table (source of truth)</h2>
+      <div class="hint">Defined once in gateway/nginx.conf. Flipping any row is an infrastructure change, invisible to clients.</div>
+      <div class="tblwrap" style="max-height:none">
+        <table class="tbl">
+          <thead><tr><th>PUBLIC ROUTE</th><th>DESTINATION</th><th>MIGRATION STATE</th></tr></thead>
+          <tbody>
+            <tr><td>/api/users</td><td class="dim">legacy_service:3000</td><td>NOT YET MIGRATED - fig seed still attached to the host</td></tr>
+            <tr><td>/api/orders</td><td class="dim">modern_service:3001 (default)<br>legacy_service:3000 (X-API-Version: legacy)</td><td>MIGRATED - rollback pin available via request header</td></tr>
+            <tr><td>/api/inventory</td><td class="dim">modern_service:3001</td><td>NEW DOMAIN - born in the modern service, no legacy predecessor</td></tr>
+            <tr><td>/api/* (catch-all)</td><td class="dim">legacy_service:3000</td><td>DEFAULT TO MONOLITH until each domain is extracted</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="panel wide">
+      <h2>Fault isolation drill</h2>
+      <div class="hint">Run this from the project root to prove the migrated domains are decoupled from the monolith's failure domain.</div>
+      <ol class="drill">
+        <li>Stop the legacy monolith: <code>docker stop legacy_service</code><span class="k">The container is stopped on purpose - everything else keeps running.</span></li>
+        <li>Re-run the sweep. <code>/api/orders</code> and <code>/api/inventory</code> should still return 200 OK with MODERN badges and low latency.<span class="k">The migrated domain no longer depends on the monolith being alive.</span></li>
+        <li><code>/api/users</code> should fail fast with a clean 502 Bad Gateway from the gateway - not hang.<span class="k">The gateway's 2s connect timeout turns a dead backend into an immediate, clean error.</span></li>
+        <li>Bring the monolith back: <code>docker start legacy_service</code><span class="k">Legacy routes recover with no other action required.</span></li>
+      </ol>
+    </section>
+  </main>
+
+  <footer>
+    <span>AD371 - Strangler Fig Lab &middot; single ingress :8080 &middot; legacy and modern coexist</span>
+    <span>green = modern microservice &middot; ochre = legacy monolith</span>
+  </footer>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  var PROBES = [
+    { key: 'users',     path: '/api/users',     expect: 'LEGACY' },
+    { key: 'orders',     path: '/api/orders',     expect: 'MODERN', canary: true },
+    { key: 'inventory',  path: '/api/inventory',  expect: 'MODERN' }
+  ];
+  var tally = { legacy: 0, modern: 0, fail: 0 };
+
+  function classify(servedBy) {
+    if (/legacy/i.test(servedBy)) return 'legacy';
+    if (/modern/i.test(servedBy)) return 'modern';
+    return 'unknown';
+  }
+
+  function badgeLabel(cls) {
+    if (cls === 'legacy') return 'LEGACY MONOLITH';
+    if (cls === 'modern') return 'MODERN MICROSERVICE';
+    return 'NO BACKEND';
+  }
+
+  function buildCards() {
+    var host = document.getElementById('probes');
+    PROBES.forEach(function (p) {
+      var el = document.createElement('div');
+      el.className = 'probe';
+      el.id = 'probe-' + p.key;
+      var html = '';
+      html += '<div class="probe-top">';
+      html += '<span class="method">GET</span>';
+      html += '<span class="path">' + p.path + '</span>';
+      html += '<span class="expect ' + p.expect.toLowerCase() + '">EXPECTS ' + p.expect + '</span>';
+      html += '<button class="run" type="button">RUN</button>';
+      html += '</div>';
+      if (p.canary) {
+        html += '<label class="canary"><input type="checkbox"> pin to legacy via <code>X-API-Version: legacy</code> (rollback drill)</label>';
+      }
+      html += '<div class="result"></div>';
+      el.innerHTML = html;
+      el.querySelector('.run').addEventListener('click', function () { runProbe(p); });
+      host.appendChild(el);
+    });
+  }
+
+  function updateTally(cls, failed) {
+    if (failed) tally.fail += 1;
+    else if (cls === 'legacy') tally.legacy += 1;
+    else if (cls === 'modern') tally.modern += 1;
+    else tally.fail += 1;
+    document.getElementById('t-legacy').textContent = String(tally.legacy);
+    document.getElementById('t-modern').textContent = String(tally.modern);
+    document.getElementById('t-fail').textContent = String(tally.fail);
+  }
+
+  function logRow(r) {
+    var tb = document.getElementById('log-body');
+    var tr = document.createElement('tr');
+    var time = new Date().toISOString().substr(11, 8);
+    tr.innerHTML = '';
+    tr.innerHTML += '<td class="dim">' + time + '</td>';
+    tr.innerHTML += '<td>' + r.path + '</td>';
+    tr.innerHTML += '<td>' + badgeLabel(r.cls) + '</td>';
+    tr.innerHTML += '<td>' + (r.status || 'ERR') + '</td>';
+    tr.innerHTML += '<td>' + r.ms + ' ms</td>';
+    tb.appendChild(tr);
+    tb.parentElement.scrollTop = tb.parentElement.scrollHeight;
+  }
+
+  function render(p, r) {
+    var card = document.getElementById('probe-' + p.key);
+    var box = card.querySelector('.result');
+    var failed = r.status !== 200;
+    var cls = classify(r.servedBy);
+    var color = cls === 'legacy' ? 'var(--ochre)' : (cls === 'modern' ? 'var(--leaf)' : 'var(--red)');
+    var width = Math.min(100, Math.round(r.ms / 700 * 100));
+    var html = '';
+    html += '<div class="rrow">';
+    html += '<span class="status ' + (failed ? 'err' : 'ok') + '">' + (r.status || 'ERR') + (r.status === 200 ? ' OK' : (r.status ? ' BAD GATEWAY' : '')) + '</span>';
+    html += '<span class="badge ' + cls + '">' + badgeLabel(cls) + '</span>';
+    html += '<span class="servedby">x-served-by: ' + r.servedBy + '</span>';
+    html += '<span class="lat">' + r.ms + ' ms</span>';
+    html += '<span class="bar"><i style="background:' + color + '"></i></span>';
+    html += '</div>';
+    if (cls !== r.expected) {
+      html += '<div class="drift">routing drift: expected ' + r.expected.toUpperCase() + ', answered by ' + cls.toUpperCase() + ' - verify the gateway map</div>';
+    }
+    html += '<pre class="blob">' + JSON.stringify(r.body, null, 2).replace(/</g, '&lt;') + '</pre>';
+    box.innerHTML = html;
+    box.classList.add('show');
+    requestAnimationFrame(function () {
+      var bar = box.querySelector('.bar i');
+      if (bar) bar.style.width = width + '%';
+    });
+    updateTally(cls, failed);
+    logRow({ path: p.path, cls: cls, status: r.status, ms: r.ms });
+    var btn = card.querySelector('.run');
+    btn.disabled = false;
+    btn.textContent = 'RUN';
+  }
+
+  function runProbe(p) {
+    var card = document.getElementById('probe-' + p.key);
+    var btn = card.querySelector('.run');
+    btn.disabled = true;
+    btn.textContent = 'RUNNING';
+
+    var headers = {};
+    var expected = p.expect.toLowerCase();
+    if (p.canary && card.querySelector('.canary input').checked) {
+      headers['X-API-Version'] = 'legacy';
+      expected = 'legacy';
+    }
+
+    var t0 = performance.now();
+    fetch(p.path, { headers: headers })
+      .then(function (res) {
+        return res.text().then(function (txt) {
+          var body;
+          try { body = JSON.parse(txt); } catch (e) { body = { raw: txt }; }
+          var ms = Math.round(performance.now() - t0);
+          render(p, { status: res.status, ms: ms, servedBy: res.headers.get('x-served-by') || '(none)', body: body, expected: expected });
+        });
+      })
+      .catch(function () {
+        var ms = Math.round(performance.now() - t0);
+        render(p, { status: 0, ms: ms, servedBy: 'gateway unreachable', body: { error: 'fetch failed - is the gateway running on :8080?' }, expected: expected });
+      });
+  }
+
+  function sweep() {
+    var btn = document.getElementById('sweep');
+    btn.disabled = true;
+    btn.textContent = 'SWEEPING ROUTES...';
+    var chain = Promise.resolve();
+    PROBES.forEach(function (p) {
+      chain = chain.then(function () {
+        runProbe(p);
+        return new Promise(function (resolve) { setTimeout(resolve, 900); });
+      });
+    });
+    chain.then(function () {
+      btn.disabled = false;
+      btn.textContent = 'RUN FULL ROUTE SWEEP';
+    });
+  }
+
+  function checkGateway() {
+    var pill = document.getElementById('gw-pill');
+    var state = document.getElementById('gw-state');
+    fetch('/healthz')
+      .then(function (res) {
+        if (res.ok) { pill.classList.add('ok'); state.textContent = 'GATEWAY :8080 - HEALTHY'; }
+        else { pill.classList.add('bad'); state.textContent = 'GATEWAY :8080 - DEGRADED'; }
+      })
+      .catch(function () {
+        pill.classList.add('bad');
+        state.textContent = 'GATEWAY :8080 - UNREACHABLE';
+      });
+  }
+
+  buildCards();
+  document.getElementById('sweep').addEventListener('click', sweep);
+  checkGateway();
+})();
+</script>
+</body>
+</html>

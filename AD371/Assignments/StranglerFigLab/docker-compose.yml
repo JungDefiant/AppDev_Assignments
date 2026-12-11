@@ -1,0 +1,61 @@
+# =====================================================================
+# AD371 - Strangler Fig Pattern - Working Prototype
+#
+#   Service A  legacy_monolith  (Node.js) - legacy users + orders (flat pipe format)
+#   Service B  modern_service   (Node.js) - migrated orders v2.0 + NEW inventory domain
+#   Service C  api_gateway      (Nginx)   - SINGLE public ingress on :8080
+#
+# Only the gateway publishes a host port. Clients can never address the
+# backend services directly - that is the whole point of the strangler
+# facade. Stop the monolith (docker stop legacy_service) and the migrated
+# domains keep serving; that is the fault-isolation proof.
+# =====================================================================
+services:
+  legacy_monolith:
+    build: ./legacy-monolith
+    container_name: legacy_service
+    expose:
+      - "3000"
+    networks:
+      - migration_net
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:3000/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+      start_period: 5s
+    restart: unless-stopped
+
+  modern_service:
+    build: ./modern-service
+    container_name: modern_service
+    expose:
+      - "3001"
+    networks:
+      - migration_net
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:3001/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+      start_period: 5s
+    restart: unless-stopped
+
+  api_gateway:
+    image: nginx:1.27-alpine
+    container_name: strangler_gateway
+    ports:
+      - "8080:80"                       # the only public door
+    volumes:
+      - ./gateway/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./gateway/dashboard:/usr/share/nginx/html/dashboard:ro
+    depends_on:
+      - legacy_monolith
+      - modern_service
+    networks:
+      - migration_net
+    restart: unless-stopped
+
+networks:
+  migration_net:
+    driver: bridge
