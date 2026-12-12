@@ -231,9 +231,9 @@
         <label class="check"><input type="checkbox" id="redisOn"><span>Add ElastiCache Redis (absorb ~70% of reads)</span></label>
         <div class="sub-controls" id="redisSub">
           <select id="redisSize">
-            <option value="cache.t4g.small">cache.t4g.small — ~$0.0416/h</option>
-            <option value="cache.t4g.medium" selected>cache.t4g.medium — ~$0.0832/h</option>
-            <option value="cache.m7g.large">cache.m7g.large — ~$0.1536/h</option>
+            <option value="cache.t4g.small">cache.t4g.small — ~$0.032/h</option>
+            <option value="cache.t4g.medium" selected>cache.t4g.medium — ~$0.065/h</option>
+            <option value="cache.m7g.large">cache.m7g.large — ~$0.158/h</option>
           </select>
         </div>
       </section>
@@ -327,10 +327,10 @@ const PRICE = {
   ec2:      { 't3.small':0.0208, 't3.medium':0.0416, 't3.large':0.0832, 't3.xlarge':0.1664, 't3.2xlarge':0.3328 },
   spDisc:   { ondemand:0, sp1yr:0.30, sp3yr:0.50 },                       // Compute Savings Plan estimates
   spLabel:  { ondemand:'On-Demand', sp1yr:'1-Yr Savings Plan (−30%)', sp3yr:'3-Yr Savings Plan (−50%)' },
-  rds:      { 'db.t4g.small':0.043, 'db.t4g.medium':0.086, 'db.m5.large':0.171, 'db.m5.xlarge':0.342 }, // single-AZ /hr
+  rds:      { 'db.t4g.small':0.032, 'db.t4g.medium':0.065, 'db.m5.large':0.178, 'db.m5.xlarge':0.356 }, // single-AZ /hr
   rdsGp3:   { single:0.115, multi:0.23 },                                  // $/GB-month
   iopsIncludedPerGB:12, iopsRate:0.008,                                    // gp3: 12 IOPS/GB free, then $0.008
-  redis:    { 'cache.t4g.small':0.0416, 'cache.t4g.medium':0.0832, 'cache.m7g.large':0.1536 },
+  redis:    { 'cache.t4g.small':0.032, 'cache.t4g.medium':0.065, 'cache.m7g.large':0.158 },
   natHourly:0.045, natPerGB:0.045, egressPerGB:0.09, crossAzPerGB:0.01, cdnPerGB:0.085,
   s3Std:0.023,
   s3ReqStd: { put:0.005, get:0.0004 },                                     // $ per 1K requests

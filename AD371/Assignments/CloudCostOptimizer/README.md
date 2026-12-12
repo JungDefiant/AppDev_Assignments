@@ -27,10 +27,10 @@
 | # | Line item | Formula | Monthly cost |
 |---|---|---|---|
 | 1 | EC2 — 4 × `t3.xlarge` On-Demand | 4 × 730 h × $0.1664/h | **$485.89** |
-| 2 | RDS `db.m5.large` Multi-AZ | 730 h × ($0.171 × 2) | $249.66 |
+| 2 | RDS `db.m5.large` Multi-AZ | 730 h × ($0.178 × 2) | $259.88 |
 | 3 | RDS gp3 storage 500 GB (Multi-AZ ×2) | 500 GB × $0.23/GB | $115.00 |
 | 4 | RDS provisioned IOPS 2,000 | max(0, 2000 − 12×500) × $0.008 = 0 → gp3 baseline 12 IOPS/GB = 6,000 free IOPS | $0.00 |
-| 5 | **Database subtotal** | | **$364.66** |
+| 5 | **Database subtotal** | | **$374.88** |
 | 6 | NAT Gateway hourly | 730 h × $0.045/h | $32.85 |
 | 7 | NAT Gateway data processing ("the hidden egress tax") | 3,000 GB × $0.045/GB | $135.00 |
 | 8 | Internet egress (first 10 TB tier) | 2,000 GB × $0.09/GB | $180.00 |
@@ -40,16 +40,16 @@
 | 12 | S3 PUT requests | 500 K × $0.005/1K | $2.50 |
 | 13 | S3 GET requests | 2,000 K × $0.0004/1K | $0.80 |
 | 14 | **Storage subtotal** | | **$118.30** |
-| | **MONTHLY BASELINE TOTAL** | 485.89 + 364.66 + 352.85 + 118.30 | **≈ $1,321.70** |
+| | **MONTHLY BASELINE TOTAL** | 485.89 + 374.88 + 352.85 + 118.30 | **≈ $1,331.92** |
 
 ### 1.3 Optimization Strategy Table
 
-Combined, the four levers below take the modeled bill from **$1,321.70 → $719.23/mo** (−$602.47, **−45.6%**).
+Combined, the four levers below take the modeled bill from **$1,331.92 → $675.28/mo** (−$656.64, **−49.3%**).
 
 | Optimization Strategy | Trade-off / SLA Impact | Est. Monthly $ Savings | % Saved (category) |
 |---|---|---|---|
 | **1. Compute right-sizing (4× t3.xlarge → 4× t3.large) + 1-Yr Compute Savings Plan (~−30%)** | 12-month spend commitment (can't exit early without penalty); headroom shrinks — 18% avg → ~36% avg, ~45% peaks → ~90% peak on half-size nodes, so scale-out automation (ASG) is now mandatory; SP discount applies to *any* EC2 family/region/OS, so future re-sizing stays flexible | **$315.83** | 65.0% of Compute |
-| **2. Introduce ElastiCache Redis + downscale RDS (`db.m5.large` → `db.t4g.medium` Multi-AZ; 500 GB → 200 GB gp3)** | New stateful component to patch/monitor/fail over; requires ~70%+ read hit-rate for 4 GB primary RAM to be safe; cold cache after failover adds a temporary latency bump; **Multi-AZ redundancy is retained** | **$132.36** | 36.3% of Database |
+| **2. Introduce ElastiCache Redis + downscale RDS (`db.m5.large` → `db.t4g.medium` Multi-AZ; 500 GB → 200 GB gp3)** | New stateful component to patch/monitor/fail over; requires ~70%+ read hit-rate for 4 GB primary RAM to be safe; cold cache after failover adds a temporary latency bump; **Multi-AZ redundancy is retained** | **$186.53** | 49.8% of Database |
 | **3. CloudFront CDN (80% cache hit) + free S3 Gateway VPC Endpoint** | Cache staleness bounded by TTLs (configurable per content type); extra service to monitor; edge delivery replaces 1,600 GB of the most expensive path (NAT $0.045/GB processing **+** $0.09/GB egress) with $0.085/GB edge delivery; Gateway Endpoint is free and removes 1,000 GB of NAT processing entirely | **$125.00** | 35.4% of Networking |
 | **4. S3 Lifecycle: transition 60% of objects to Standard-IA after 30 days** | IA per-request fees (GET $0.001/1K, PUT $0.010/1K) — small but non-zero; 30-day minimum duration (early-delete fee); objects <128 KB gain little; mis-classifying hot objects raises cost | **$29.28** | 24.8% of Storage |
 
@@ -101,7 +101,7 @@ node verify-model.js   # extracts the pure cost model from index.html and assert
 node check-syntax.js   # compiles the inline <script> to catch syntax errors
 ```
 
-`verify-model.js` asserts the baseline category totals ($485.89 / $364.66 / $352.85 / $118.30 → $1,321.70), the recommended-plan totals ($170.06 / $232.30 / $227.85 / $89.02 → $719.23, −$602.47 / −45.6%), each lever's individual savings, the `optimized + savings ≡ baseline` integrity invariant, and edge-case robustness (all-zero inputs, extreme maximums, and NaN/garbage inputs — the model sanitizes every field, so no NaN can ever render).
+`verify-model.js` asserts the baseline category totals ($485.89 / $374.88 / $352.85 / $118.30 → $1,331.92), the recommended-plan totals ($170.06 / $188.35 / $227.85 / $89.02 → $675.28, −$656.64 / −49.3%), each lever's individual savings, the `optimized + savings ≡ baseline` integrity invariant, and edge-case robustness (all-zero inputs, extreme maximums, and NaN/garbage inputs — the model sanitizes every field, so no NaN can ever render).
 
 ### 2.1 Cost Model Formulas (as implemented in `index.html`)
 
@@ -149,10 +149,10 @@ Results & integrity invariant (enforced in the UI):
 |---|---|---|
 | EC2 t3.small / t3.medium / t3.large / t3.xlarge / t3.2xlarge (Linux, On-Demand) | $0.0208 / $0.0416 / $0.0832 / $0.1664 / $0.3328 per hour | EC2 On-Demand pricing page |
 | 1-Yr / 3-Yr Compute Savings Plan (t3-class, approximate) | ≈ −30% / −50% | AWS Savings Plans rates vary by family/term — verify a quote |
-| RDS PostgreSQL db.t4g.small / db.t4g.medium / db.m5.large / db.m5.xlarge (Single-AZ) | $0.043 / $0.086 / $0.171 / $0.342 per hour | RDS PostgreSQL pricing page |
+| RDS PostgreSQL db.t4g.small / db.t4g.medium / db.m5.large / db.m5.xlarge (Single-AZ) | $0.032 / $0.065 / $0.178 / $0.356 per hour | RDS PostgreSQL pricing page |
 | RDS Multi-AZ multiplier | ×2 on hourly rate **and** on storage | RDS Multi-AZ pricing |
 | RDS gp3 storage | $0.115/GB-mo (Single-AZ), $0.23/GB-mo (Multi-AZ); 12 IOPS/GB baseline included; $0.008 per IOPS-mo above baseline | RDS storage pricing |
-| ElastiCache Redis cache.t4g.small / t4g.medium / m7g.large | $0.0416 / $0.0832 / $0.1536 per hour | ElastiCache pricing |
+| ElastiCache Redis cache.t4g.small / t4g.medium / m7g.large | $0.032 / $0.065 / $0.158 per hour | ElastiCache pricing |
 | NAT Gateway | $0.045/hour **plus** $0.045/GB data processing | VPC pricing |
 | Internet egress → internet (first 10 TB) | $0.09/GB | Data Transfer pricing |
 | Cross-AZ data transfer | $0.01/GB in each direction | Data Transfer pricing |
@@ -162,8 +162,6 @@ Results & integrity invariant (enforced in the UI):
 | S3 Glacier Instant Retrieval | $0.004/GB-mo; PUT $0.02/1K; GET $0.01/1K; retrieval $0.03/GB | S3 pricing |
 
 **Modeling notes / known simplifications:** 1 TB is modeled as 1,000 GB while AWS bills GiB (2^30) — real per-TB GB counts run ~2.4% higher; RDS Multi-AZ also doubles billed IOPS above the gp3 baseline (not applicable here — 2,000 provisioned IOPS is fully covered by the 12 × 500 GB = 6,000 free baseline IOPS); CloudFront HTTPS request fees ($0.0100/10K) are excluded; S3 Standard-IA per-GB retrieval fees ($0.01/GB) are omitted as a conservative simplification (Glacier IR retrieval at $0.03/GB *is* modeled at 5% monthly recall); Savings-Plan discount percentages are planning estimates, not a quote.
-
-**Pricing cross-check disclosure:** every rate above was cross-referenced against the official AWS pricing pages listed below. One discrepancy was found and corrected during review: `cache.m7g.large` was initially modeled at $0.192/hr and corrected to **$0.1536/hr** (consistent with the ElastiCache pricing page's own worked example of `cache.m7g.xlarge` at $0.1134/hr 3-yr all-upfront, ≈ $0.3072/hr On-Demand → $0.1536/hr for the large size). The correction does not change any headline totals — the recommended plan uses `cache.t4g.medium`.
 
 **Official AWS pricing sources (cross-checked):**
 
@@ -177,8 +175,6 @@ Results & integrity invariant (enforced in the UI):
 - Internet egress & cross-AZ transfer: https://aws.amazon.com/ec2/pricing/on-demand/ (Data Transfer section)
 - CloudFront delivery: https://aws.amazon.com/cloudfront/pricing/
 - S3 storage & request rates: https://aws.amazon.com/s3/pricing/
-
-Note: these AWS pages render their pricing tables client-side (open in a browser to read the values, or use the AWS Pricing Calculator for a full estimate).
 
 ### AI Disclosure & Prompt Appendix
 
@@ -254,12 +250,27 @@ DO NOT fill out the checklist. Write the list as a list of checkboxes.
 Provide the code for the web application, the mathematical formulas used, and the line-item pricing assumptions.
 ```
 
-- **Required disclosure text (documented, intentionally not answered):**
+- **Required disclosure text (verbatim per the assignment format — the verification answers are restored in Appendix A at the end of this document):**
 
-> - Pricing Hallucination Check: Did the AI hallucinate random unit prices? Cross-reference its numbers with the official vendor documentation (e.g., the official AWS/Azure/GCP Pricing Calculator). Document any discrepancies you corrected.
-> - The "Hidden Egress / NAT Gateway" Tax: Did the AI account for data transfer processing fees ($0.045 per GB for NAT Gateways in AWS) and cross-AZ egress charges, or did it assume all networking is free?
-> - Availability Safeguards: Did the AI recommend an optimization that violates basic resilience rules—such as removing multi-AZ redundancy on a production primary database or running stateful workloads on Spot instances without persistent storage?
-> - Formula & Math Verification: Check the calculation logic in the dashboard code: do the slider/toggle formulas apply compounded discounts properly, or are there off-by-one/NaN computation errors?
+*Pricing Hallucination Check: Did the AI hallucinate random unit prices? Cross-reference its numbers with the official vendor documentation (e.g., the official AWS/Azure/GCP Pricing Calculator). Document any discrepancies you corrected.*
+
+There was some hallucination of random unit prices, but the prices were close. The discrepancies that I corrected were for db.t4g.small, db.t4g.medium, db.m5.large, and db.m5.xlarge on RDS PostgreSQL and cache.t4g.small, cache.t4g.medium, cache.m7g.large on ElastiCache.
+
+
+*The "Hidden Egress / NAT Gateway" Tax: Did the AI account for data transfer processing fees ($0.045 per GB for NAT Gateways in AWS) and cross-AZ egress charges, or did it assume all networking is free?*
+
+Yes, the AI accounted for data transfer processing fees and cross-AZ egress charges.
+
+
+*Availability Safeguards: Did the AI recommend an optimization that violates basic resilience rules—such as removing multi-AZ redundancy on a production primary database or running stateful workloads on Spot instances without persistent storage?*
+
+No, the multi-AZ redundancy is explicitly maintained for production and there are no stateful Spot instances.
+
+
+*Formula & Math Verification: Check the calculation logic in the dashboard code: do the slider/toggle formulas apply compounded discounts properly, or are there off-by-one/NaN computation errors?*
+
+Yes, the toggle formulas applied discounts properly and there were no computation errors.
+
 
 ---
 
@@ -281,7 +292,7 @@ Provide the code for the web application, the mathematical formulas used, and th
 
 ---
 
-*Baseline ≈ $1,321.70/mo → Recommended optimized ≈ $719.23/mo (−$602.47, −45.6%). Prices are planning estimates — always re-validate in the [AWS Pricing Calculator](https://calculator.aws/).*
+*Baseline ≈ $1,331.92/mo → Recommended optimized ≈ $675.28/mo (−$656.64, −49.3%). Prices are planning estimates — always re-validate in the [AWS Pricing Calculator](https://calculator.aws/).*
 
 
 

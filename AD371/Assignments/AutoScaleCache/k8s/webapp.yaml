@@ -20,6 +20,8 @@ spec:
         app: webapp
         tier: web
     spec:
+      # Give in-flight requests time to drain when the HPA scales a pod down
+      terminationGracePeriodSeconds: 15
       containers:
         - name: webapp
           image: autoscale-cache/webapp:1.0.0
@@ -57,8 +59,6 @@ spec:
             initialDelaySeconds: 10
             periodSeconds: 10
             failureThreshold: 3
-          # Give in-flight requests time to drain when the HPA scales a pod down
-          terminationGracePeriodSeconds: 15
 ---
 # NodePort so the load generator (running on the host) can reach the cluster.
 # In a real cloud setup this would be a LoadBalancer/Ingress instead.

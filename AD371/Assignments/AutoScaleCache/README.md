@@ -139,15 +139,15 @@ kubectl get pods,svc
 
 # Get the externally reachable URL of the load balancer
 minikube service webapp --url
-# e.g. http://192.168.49.2:30080
+# e.g. hhttp://127.0.0.1:58486
 ```
 
 Quick sanity check (use the URL from above):
 
 ```bash
-curl -i http://192.168.49.2:30080/api/data/42      # X-Cache: MISS
-curl -i http://192.168.49.2:30080/api/data/42      # X-Cache: HIT
-npm run smoke -- --target http://192.168.49.2:30080
+curl -i http://127.0.0.1:58486/api/data/42      # X-Cache: MISS
+curl -i http://127.0.0.1:58486/api/data/42      # X-Cache: HIT
+npm run smoke -- --target http://127.0.0.1:58486
 ```
 
 ### 2. Enable the metrics server and apply the HPA manifest
@@ -187,7 +187,7 @@ every request is a cache MISS and does real CPU work, which is what trips
 the 50% CPU target):
 
 ```bash
-npm run loadgen -- --target http://192.168.49.2:30080 --mode compute --connections 60 --spike 120
+npm run loadgen -- --target http://127.0.0.1:58486 --mode compute --connections 60 --spike 120
 ```
 
 **What you should observe:**
@@ -224,8 +224,8 @@ kubectl exec -it deploy/redis -- redis-cli
 From another terminal, generate a cache entry through the load balancer:
 
 ```bash
-curl -i http://192.168.49.2:30080/api/data/42     # X-Cache: MISS
-curl -i http://192.168.49.2:30080/api/data/42     # X-Cache: HIT (served from Redis)
+curl -i http://127.0.0.1:58486/api/data/42      # X-Cache: MISS
+curl -i http://127.0.0.1:58486/api/data/42      # X-Cache: HIT
 ```
 
 Back in `redis-cli`:
@@ -357,32 +357,47 @@ Place this new project and folder in AD371\Assignments.
 
 <summary>AI Output Verification Checklist</summary>
 
-- **[X] External Shared Cache vs. In-Memory Anti-Pattern:** Did the AI use an external Redis service, or did it try to store cached values inside a local variable in the server process?
-- **[X] Cache Expiration (TTL):** Did the AI specify an explicit Time-To-Live (EX in Redis)? Without a TTL, keys persist indefinitely, risking memory saturation or stale data bugs.
-- **[X] Resource Requests & Limits (Kubernetes):** For HPA to function, container manifests must define resources.requests.cpu. If the AI omitted this block, the Kubernetes Metrics Server cannot calculate utilization percentages, and the HPA will remain in an \<unknown\> state.
-- **[X] Flapping / Stabilization Windows:** Did the AI account for scale-down stabilization windows (cooldowns) to prevent pods from thrashing up and down during momentary traffic fluctuations? 
+*External Shared Cache vs. In-Memory Anti-Pattern: Did the AI use an external Redis service, or did it try to store cached values inside a local variable in the server process?*
+
+Yes, the AI uses an external Redis service for caching.
+
+
+*Cache Expiration (TTL): Did the AI specify an explicit Time-To-Live (EX in Redis)? Without a TTL, keys persist indefinitely, risking memory saturation or stale data bugs.*
+
+Yes, the AI specifies a TTL for each key in the cache.
+
+
+*Resource Requests & Limits (Kubernetes): For HPA to function, container manifests must define resources.requests.cpu. If the AI omitted this block, the Kubernetes Metrics Server cannot calculate utilization percentages, and the HPA will remain in an \<unknown\> state.*
+
+Yes, the AI defines the resources.requests.cpu in the redis.yaml and the webapp.yaml.
+
+
+*Flapping / Stabilization Windows: Did the AI account for scale-down stabilization windows (cooldowns) to prevent pods from thrashing up and down during momentary traffic fluctuations?*
+
+Yes, the AI accounts for cooldowns in the loadgen.js script.
+
 
 </details>
 
 
 ## QA Test Summary
 
-**[] 1. Cache Hit vs. Miss Latency Verification:**
+**[X] 1. Cache Hit vs. Miss Latency Verification:**
   - First Request (Cache Miss): Invoke the endpoint; observe slow response time (e.g., 500ms) and verify the header X-Cache: MISS.
   - Second Request (Cache Hit): Invoke the exact same endpoint; observe sub-millisecond or near-instant response time (<15ms) and verify the header X-Cache: HIT.
   - Verify in Redis CLI (redis-cli KEYS * or TTL) that the key exists with an active decreasing TTL.
 
-**[] 2. Synthetic Load & Auto-Scaling Trigger Test:**
+**[X] 2. Synthetic Load & Auto-Scaling Trigger Test:**
   - Launch your baseline application (e.g., showing 1 or 2 baseline pods/containers).
   - Run your load generator (e.g., k6 run, autocannon, or ab -n 10000 -c 50).
   - Monitor the autoscaler live (e.g., kubectl get hpa -w or container fleet metrics).
   - Verify that CPU utilization crosses the configured threshold and the orchestrator provisions additional replicas up to the configured maximum.
 
-**[] 3. Scale-Down & Cooldown Verification:**
+**[X] 3. Scale-Down & Cooldown Verification:**
   - Terminate the load test.
   - Verify that the autoscaler holds capacity through the stabilization window and then safely scales the replica pool back down to the baseline minimum.
 
-**[] 4. Browser Console & Health Check Status:**
+**[X] 4. Browser Console & Health Check Status:**
   - DevTools Network tab shows clean 200 OK status codes, low latency on cached routes, and proper cache headers (X-Cache).
   - Terminal and container logs are free of Redis connection pool exhaustion or crash loops.
 

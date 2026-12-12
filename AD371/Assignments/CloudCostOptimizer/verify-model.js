@@ -22,19 +22,19 @@ const savings = b.total - r.total, pct = (savings / b.total) * 100;
 
 console.log('— Baseline (canonical profile) —');
 assert('compute  = $485.89', approx(b.compute, 485.89), b.compute.toFixed(2));
-assert('database = $364.66', approx(b.database, 364.66), b.database.toFixed(2));
+assert('database = $374.88', approx(b.database, 374.88), b.database.toFixed(2));
 assert('network  = $352.85', approx(b.network, 352.85), b.network.toFixed(2));
 assert('storage  = $118.30', approx(b.storage, 118.30), b.storage.toFixed(2));
-assert('TOTAL    = $1,321.70', approx(b.total, 1321.70), b.total.toFixed(2));
+assert('TOTAL    = $1,331.92', approx(b.total, 1331.92), b.total.toFixed(2));
 assert('RDS IOPS free (12/GB gp3 baseline)', b.detail.rdsIops === 0);
 
 console.log('— Recommended plan (4 levers) —');
 assert('compute  = $170.06', approx(r.compute, 170.06), r.compute.toFixed(2));
-assert('database = $232.30', approx(r.database, 232.30), r.database.toFixed(2));
+assert('database = $188.35', approx(r.database, 188.35), r.database.toFixed(2));
 assert('network  = $227.85', approx(r.network, 227.85), r.network.toFixed(2));
 assert('storage  = $89.02',  approx(r.storage, 89.02), r.storage.toFixed(2));
-assert('TOTAL    = $719.23', approx(r.total, 719.23), r.total.toFixed(2));
-assert('savings  = $602.47 (45.6%)', approx(savings, 602.47) && approx(pct, 45.57, 0.05),
+assert('TOTAL    = $675.28', approx(r.total, 675.28), r.total.toFixed(2));
+assert('savings  = $656.64 (49.3%)', approx(savings, 656.64) && approx(pct, 49.30, 0.05),
        savings.toFixed(2) + ' / ' + pct.toFixed(2) + '%');
 assert('integrity: optimized + savings = baseline',
        approx(r.total + savings, b.total, 1e-9));
@@ -42,8 +42,8 @@ assert('integrity: optimized + savings = baseline',
 console.log('— Individual levers —');
 assert('lever 1 only: right-size+SP saves $315.83',
   approx(b.compute - calc(Object.assign({}, BASELINE, { ec2Size:'t3.large', billingMode:'sp1yr' })).compute, 315.83));
-assert('lever 2 only: Redis + downscale saves $132.36',
-  approx(b.database - calc(Object.assign({}, BASELINE, { dbSize:'db.t4g.medium', dbStorageGB:200, redisOn:true })).database, 132.36));
+assert('lever 2 only: Redis + downscale saves $186.53',
+  approx(b.database - calc(Object.assign({}, BASELINE, { dbSize:'db.t4g.medium', dbStorageGB:200, redisOn:true })).database, 186.53));
 assert('lever 3 only: CDN+endpoint saves $125.00',
   approx(b.network - calc(Object.assign({}, BASELINE, { cdnOn:true, s3EndpointOn:true })).network, 125.00));
 assert('lever 4 only: lifecycle saves $29.28',
@@ -71,6 +71,8 @@ assert('t3.xlarge $0.1664/h', PRICE.ec2['t3.xlarge'] === 0.1664);
 assert('NAT processing $0.045/GB', PRICE.natPerGB === 0.045);
 assert('internet egress $0.09/GB (first 10TB)', PRICE.egressPerGB === 0.09);
 assert('S3 Standard $0.023/GB', PRICE.s3Std === 0.023);
+assert('db.m5.large $0.178/h (README rate card)', PRICE.rds['db.m5.large'] === 0.178);
+assert('cache.t4g.medium $0.065/h (README rate card)', PRICE.redis['cache.t4g.medium'] === 0.065);
 
 console.log(failures === 0 ? '\nALL CHECKS PASSED ✓' : '\n' + failures + ' CHECK(S) FAILED ✗');
 process.exit(failures === 0 ? 0 : 1);

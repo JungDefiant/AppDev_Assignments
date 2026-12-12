@@ -58,7 +58,7 @@ function toInt(value, fallback) {
 const args = parseArgs(process.argv.slice(2));
 const TARGET = args.target || process.env.TARGET || 'http://localhost:3000';
 const MODE = (args.mode || process.env.MODE || 'compute').toLowerCase();
-const CONNECTIONS = toInt(args.connections ?? process.env.CONNECTIONS, 50);
+const CONNECTIONS = toInt(args.connections ?? process.env.CONNECTIONS, 200);
 const WARMUP_S = toInt(args.warmup ?? process.env.WARMUP, 10);
 const SPIKE_S = toInt(args.spike ?? process.env.SPIKE, 90);
 const COOLDOWN_S = toInt(args.cooldown ?? process.env.COOLDOWN, 15);
